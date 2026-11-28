@@ -153,6 +153,7 @@ function showFile(file) {
       auto.disabled=true;
       modelChoice.disabled=true;
       output.textContent='';
+      transcript.value='';
       let ctx;
       const started=performance.now();
       try{
@@ -185,15 +186,16 @@ function showFile(file) {
         const lang={es:'spanish',en:'english',de:'german',fr:'french'}[document.getElementById('language').value];
         const answer=await recognizer(pcm,{language:lang,task:'transcribe',...(pcm.length>480000?{chunk_length_s:30,stride_length_s:5}:{}),num_beams:1,return_timestamps:false});
         const candidate=answer.text||'';
+        const ended=performance.now();
+        const sec=(a,b)=>((b-a)/1000).toFixed(1)+' s';
+        const timing=' Preparación: '+sec(started,prepared)+' | Modelo: '+sec(prepared,loaded)+' | Transcripción: '+sec(loaded,ended)+' | Total: '+sec(started,ended)+' | Motor: WASM ('+env.backends.onnx.wasm.numThreads+' hilos).';
         if(tdRepeatedText(candidate)){
           transcript.value='';
-          status.textContent='Posible repetición anómala. Resultado no validado. Prueba Mayor precisión o revisa el audio original.';
+          status.textContent='Posible repetición anómala. Resultado no validado. Prueba Mayor precisión o revisa el audio original.'+timing;
           return;
         }
         transcript.value=candidate;
-        const ended=performance.now();
-        const sec=(a,b)=>((b-a)/1000).toFixed(1)+' s';
-        status.textContent=(transcript.value.trim()?'Transcripción terminada. Revisa posibles errores.':'No se obtuvo texto.')+' Preparación: '+sec(started,prepared)+' | Modelo: '+sec(prepared,loaded)+' | Transcripción: '+sec(loaded,ended)+' | Total: '+sec(started,ended);
+        status.textContent=(transcript.value.trim()?'Transcripción terminada. Revisa posibles errores.':'No se obtuvo texto.')+timing;
       }catch(e){status.textContent='No se pudo transcribir: '+e.message;}
       finally{if(ctx)await ctx.close().catch(()=>{});tdTranscriptionBusy=false;auto.disabled=false;modelChoice.disabled=false;}
     };
