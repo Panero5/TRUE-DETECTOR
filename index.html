@@ -69,6 +69,16 @@ Los resultados son orientativos y no demuestran si una persona miente.
 
 <script>
 let previewUrls = {};
+let tdTranscriptionBusy = false;
+function tdRepeatedText(text) {
+  const words = text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  for (let size=1; size<=8; size++) {
+    for (let i=0; i+size*5<=words.length; i++) {
+      if (words.slice(i,i+size*5).every((w,j)=>w===words[i+j%size])) return true;
+    }
+  }
+  return false;
+}
 function showFile(file) {
   const ext = file.name.split('.').pop().toLowerCase();
   const kind = file.type.startsWith('audio/') || ['opus','ogg','m4a','mp3','wav','aac'].includes(ext) ? 'audio' : file.type.startsWith('image/') || ['jpg','jpeg','png','webp','gif','heic'].includes(ext) ? 'photo' : file.type.startsWith('video/') || ['mp4','mov','webm','3gp','mkv'].includes(ext) ? 'video' : null;
@@ -138,8 +148,11 @@ function showFile(file) {
     note.textContent='Transcripción experimental en el dispositivo. La primera vez descarga un modelo de voz. Small prioriza precisión; Base reduce consumo; Tiny permite comparar velocidad, pero puede cometer más errores. Revisa el texto obtenido.';
     result.append(heading,note,modelChoice,auto,status,transcript,review,output);
     auto.onclick=async()=>{
+      if(tdTranscriptionBusy){status.textContent='Ya hay una transcripción en curso.';return;}
+      tdTranscriptionBusy=true;
       auto.disabled=true;
       modelChoice.disabled=true;
+      output.textContent='';
       let ctx;
       const started=performance.now();
       try{
@@ -171,12 +184,18 @@ function showFile(file) {
         status.textContent='Transcribiendo…';
         const lang={es:'spanish',en:'english',de:'german',fr:'french'}[document.getElementById('language').value];
         const answer=await recognizer(pcm,{language:lang,task:'transcribe',...(pcm.length>480000?{chunk_length_s:30,stride_length_s:5}:{}),num_beams:1,return_timestamps:false});
-        transcript.value=answer.text||'';
+        const candidate=answer.text||'';
+        if(tdRepeatedText(candidate)){
+          transcript.value='';
+          status.textContent='Posible repetición anómala. Resultado no validado. Prueba Mayor precisión o revisa el audio original.';
+          return;
+        }
+        transcript.value=candidate;
         const ended=performance.now();
         const sec=(a,b)=>((b-a)/1000).toFixed(1)+' s';
         status.textContent=(transcript.value.trim()?'Transcripción terminada. Revisa posibles errores.':'No se obtuvo texto.')+' Preparación: '+sec(started,prepared)+' | Modelo: '+sec(prepared,loaded)+' | Transcripción: '+sec(loaded,ended)+' | Total: '+sec(started,ended);
       }catch(e){status.textContent='No se pudo transcribir: '+e.message;}
-      finally{if(ctx)await ctx.close().catch(()=>{});auto.disabled=false;modelChoice.disabled=false;}
+      finally{if(ctx)await ctx.close().catch(()=>{});tdTranscriptionBusy=false;auto.disabled=false;modelChoice.disabled=false;}
     };
 
     button.onclick = async () => {
