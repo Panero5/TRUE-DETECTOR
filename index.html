@@ -145,7 +145,8 @@ function showFile(file) {
     modelChoice.add(new Option('Prueba rápida (Whisper Tiny)','tiny'));
     const audioLanguage=document.createElement('select');
     audioLanguage.setAttribute('aria-label','Idioma del audio');
-    for(const [label,value] of [['Detectar idioma automáticamente','auto'],['Español','spanish'],['English','english'],['Deutsch','german'],['Français','french']]) audioLanguage.add(new Option(label,value));
+    for(const [label,value] of [['Detectar idioma (experimental)','auto'],['Español','spanish'],['English','english'],['Deutsch','german'],['Français','french']]) audioLanguage.add(new Option(label,value));
+    audioLanguage.value='spanish';
     const status=document.createElement('p');
     status.setAttribute('role','status');
     note.textContent='Transcripción experimental en el dispositivo. La primera vez descarga un modelo de voz. Small prioriza precisión; Base reduce consumo; Tiny permite comparar velocidad, pero puede cometer más errores. Revisa el texto obtenido.';
