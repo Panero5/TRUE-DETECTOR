@@ -188,7 +188,7 @@ function showFile(file) {
         const loaded=performance.now();
         status.textContent='Transcribiendo…';
         const lang=audioLanguage.value;
-        const answer=await recognizer(pcm,{...(lang==='auto'?{}:{language:lang}),task:'transcribe',...(pcm.length>480000?{chunk_length_s:30,stride_length_s:5}:{}),num_beams:1,return_timestamps:false});
+        const answer=await recognizer(pcm,{...(lang==='auto'?{language:null,forced_decoder_ids:null}:{language:lang}),task:'transcribe',...(pcm.length>480000?{chunk_length_s:30,stride_length_s:5}:{}),num_beams:1,return_timestamps:false});
         const candidate=answer.text||'';
         const ended=performance.now();
         const sec=(a,b)=>((b-a)/1000).toFixed(1)+' s';
