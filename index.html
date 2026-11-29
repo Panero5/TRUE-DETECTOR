@@ -147,15 +147,19 @@ function showFile(file) {
     audioLanguage.setAttribute('aria-label','Idioma del audio');
     for(const [label,value] of [['Español','spanish'],['English','english'],['Deutsch','german'],['Français','french']]) audioLanguage.add(new Option(label,value));
     audioLanguage.value='spanish';
+    const engineChoice=document.createElement('select');
+    engineChoice.setAttribute('aria-label','Motor de procesamiento');
+    engineChoice.add(new Option('Motor estable (CPU)','wasm'));
+    if(navigator.gpu) engineChoice.add(new Option('Aceleración gráfica (experimental)','webgpu'));
     const status=document.createElement('p');
     status.setAttribute('role','status');
     note.textContent='Transcripción experimental en el dispositivo. La primera vez descarga un modelo de voz. Small prioriza precisión; Base reduce consumo; Tiny permite comparar velocidad, pero puede cometer más errores. Revisa el texto obtenido.';
-    result.append(heading,note,audioLanguage,modelChoice,auto,status,transcript,review,output);
+    result.append(heading,note,audioLanguage,modelChoice,engineChoice,auto,status,transcript,review,output);
     auto.onclick=async()=>{
       if(tdTranscriptionBusy){status.textContent='Ya hay una transcripción en curso.';return;}
       tdTranscriptionBusy=true;
       auto.disabled=true;
-      modelChoice.disabled=true;audioLanguage.disabled=true;
+      engineChoice.disabled=true;modelChoice.disabled=true;audioLanguage.disabled=true;
       output.textContent='';
       transcript.value='';
       let ctx;
@@ -177,12 +181,15 @@ function showFile(file) {
         env.allowLocalModels=false;
         env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.min(4,navigator.hardwareConcurrency||1) : 1;
         const model=modelChoice.value;
-        if(window.tdModelName!==model){
+        const device=engineChoice.value;
+        if(device==='webgpu' && !(await navigator.gpu.requestAdapter())) throw new Error('Aceleración gráfica no disponible. Selecciona Motor estable (CPU).');
+        const modelKey=model+':'+device;
+        if(window.tdModelName!==modelKey){
           if(window.tdBaseTranscriber){try{await (await window.tdBaseTranscriber).dispose();}catch(e){}}
           window.tdBaseTranscriber=null;
-          window.tdModelName=model;
+          window.tdModelName=modelKey;
         }
-        window.tdBaseTranscriber ||= pipeline('automatic-speech-recognition','onnx-community/whisper-'+model,{device:'wasm',dtype:'q8'});
+        window.tdBaseTranscriber ||= pipeline('automatic-speech-recognition','onnx-community/whisper-'+model,{device,dtype:device==='webgpu'?'fp32':'q8'});
         let recognizer;
         try{recognizer=await window.tdBaseTranscriber;}catch(e){window.tdBaseTranscriber=null;throw e;}
         const loaded=performance.now();
@@ -192,7 +199,7 @@ function showFile(file) {
         const candidate=answer.text||'';
         const ended=performance.now();
         const sec=(a,b)=>((b-a)/1000).toFixed(1)+' s';
-        const timing=' Preparación: '+sec(started,prepared)+' | Modelo: '+sec(prepared,loaded)+' | Transcripción: '+sec(loaded,ended)+' | Total: '+sec(started,ended)+' | Motor: WASM ('+env.backends.onnx.wasm.numThreads+' hilos).';
+        const timing=' Preparación: '+sec(started,prepared)+' | Modelo: '+sec(prepared,loaded)+' | Transcripción: '+sec(loaded,ended)+' | Total: '+sec(started,ended)+' | Motor: '+(device==='webgpu'?'WebGPU':'WASM ('+env.backends.onnx.wasm.numThreads+' hilos)')+'.';
         if(tdRepeatedText(candidate)){
           transcript.value='';
           status.textContent='Posible repetición anómala. Resultado no validado. Prueba Mayor precisión o revisa el audio original.'+timing;
@@ -201,7 +208,7 @@ function showFile(file) {
         transcript.value=candidate;
         status.textContent=(transcript.value.trim()?'Transcripción terminada. Revisa posibles errores.':'No se obtuvo texto.')+timing;
       }catch(e){status.textContent='No se pudo transcribir: '+e.message;}
-      finally{if(ctx)await ctx.close().catch(()=>{});tdTranscriptionBusy=false;auto.disabled=false;modelChoice.disabled=false;audioLanguage.disabled=false;}
+      finally{if(ctx)await ctx.close().catch(()=>{});tdTranscriptionBusy=false;auto.disabled=false;engineChoice.disabled=false;modelChoice.disabled=false;audioLanguage.disabled=false;}
     };
 
     button.onclick = async () => {
