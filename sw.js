@@ -2,6 +2,18 @@ self.addEventListener('install', e => e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+  if (e.request.method === 'GET') {
+    if (e.request.cache === 'only-if-cached' && e.request.mode !== 'same-origin') return;
+    e.respondWith((async()=>{
+      const response=await fetch(e.request);
+      if(response.type==='opaque'||response.type==='opaqueredirect'||response.status===0)return response;
+      const headers=new Headers(response.headers);
+      headers.set('Cross-Origin-Opener-Policy','same-origin');
+      headers.set('Cross-Origin-Embedder-Policy','credentialless');
+      return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+    })());
+    return;
+  }
   if (e.request.method !== 'POST' || !['share-audio','share-media'].some(p => url.href === new URL(p,self.registration.scope).href)) return;
   e.respondWith((async () => {
     try {
