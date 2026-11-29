@@ -24,7 +24,7 @@ footer{text-align:center;color:#aab8c9;font-size:12px;margin:30px 0}
 <body>
 <header>
 <div class="logo">TRUE DETECTOR</div>
-<small>Versión experimental 2026-11-29.4</small>
+<small>Versión experimental 2026-11-29.5</small>
 <h1>Detector de Manipulación</h1>
 <p>Herramienta inicial para organizar el análisis de audios e imágenes.</p>
 </header>
@@ -71,12 +71,12 @@ Los resultados son orientativos y no demuestran si una persona miente.
 <script>
 let previewUrls = {};
 let tdTranscriptionBusy = false;
-let tdWorker=null, tdWorkerDevice=null;
+let tdWorker=null, tdWorkerDevice=null, tdWorkerModel=null;
 function tdRun(pcm,model,device,lang,status,signal,threadsRequested=4){
  return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(new Error('Transcripción cancelada'));return;}
-  if(tdWorker && tdWorkerDevice!==device+':'+threadsRequested){tdWorker.terminate();tdWorker=null;}
-  if(!tdWorker){tdWorker=new Worker('./transcribe-worker.js',{type:'module'});tdWorkerDevice=device+':'+threadsRequested;}
+  if(tdWorker && (tdWorkerDevice!==device+':'+threadsRequested || tdWorkerModel!==model)){tdWorker.terminate();tdWorker=null;}
+  if(!tdWorker){tdWorker=new Worker('./transcribe-worker.js?v=20261129.5',{type:'module'});tdWorkerDevice=device+':'+threadsRequested;tdWorkerModel=model;}
   const w=tdWorker;
   let timer,loaded,threads=1;
   const start=performance.now();
@@ -98,7 +98,8 @@ function tdRun(pcm,model,device,lang,status,signal,threadsRequested=4){
    }else if(p.type==='done'){cleanup();resolve({text:p.text,loaded,threads,start});}
    else if(p.type==='error')fail(p.message);
   };
-  w.postMessage({pcm,model,device,lang,threads:threadsRequested});
+  const transferable=pcm.slice();
+  w.postMessage({pcm:transferable,model,device,lang,threads:threadsRequested},[transferable.buffer]);
  });
 }
 function tdRepeatedText(text) {
@@ -180,8 +181,8 @@ function showFile(file) {
     audioLanguage.value='spanish';
     const engineChoice=document.createElement('select');
     engineChoice.setAttribute('aria-label','Motor de procesamiento');
-    engineChoice.add(new Option('Motor estable (CPU, 4 hilos)','wasm'));
-    if(crossOriginIsolated && navigator.hardwareConcurrency>=8) engineChoice.add(new Option('CPU 8 hilos (experimental)','wasm8'));
+    engineChoice.add(new Option('CPU · 4 hilos (estable)','wasm'));
+    if(crossOriginIsolated && navigator.hardwareConcurrency>=8) engineChoice.add(new Option('CPU · 8 hilos (prueba)','wasm8'));
     if(navigator.gpu) engineChoice.add(new Option('Aceleración gráfica (experimental)','webgpu'));
     const status=document.createElement('p');
     status.setAttribute('role','status');
