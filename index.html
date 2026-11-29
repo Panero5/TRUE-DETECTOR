@@ -24,6 +24,7 @@ footer{text-align:center;color:#aab8c9;font-size:12px;margin:30px 0}
 <body>
 <header>
 <div class="logo">TRUE DETECTOR</div>
+<small>Versión experimental 2026-11-29.2</small>
 <h1>Detector de Manipulación</h1>
 <p>Herramienta inicial para organizar el análisis de audios e imágenes.</p>
 </header>
@@ -71,14 +72,18 @@ Los resultados son orientativos y no demuestran si una persona miente.
 let previewUrls = {};
 let tdTranscriptionBusy = false;
 let tdWorker=null, tdWorkerDevice=null;
-function tdRun(pcm,model,device,lang,status){
+function tdRun(pcm,model,device,lang,status,signal){
  return new Promise((resolve,reject)=>{
+  if(signal.aborted){reject(new Error('Transcripción cancelada'));return;}
   if(tdWorker && tdWorkerDevice!==device){tdWorker.terminate();tdWorker=null;}
   if(!tdWorker){tdWorker=new Worker('./transcribe-worker.js',{type:'module'});tdWorkerDevice=device;}
   const w=tdWorker;
   let timer,loaded,threads=1;
   const start=performance.now();
-  const fail=message=>{clearTimeout(timer);w.terminate();if(tdWorker===w)tdWorker=null;reject(new Error(message));};
+  const cleanup=()=>{clearTimeout(timer);signal.removeEventListener('abort',cancel);};
+  const fail=message=>{cleanup();w.terminate();if(tdWorker===w)tdWorker=null;reject(new Error(message));};
+  const cancel=()=>fail('Transcripción cancelada');
+  signal.addEventListener('abort',cancel,{once:true});
   const arm=ms=>{clearTimeout(timer);timer=setTimeout(()=>fail('Tiempo de espera agotado'),ms);};
   arm(device==='webgpu'?45000:180000);
   status.textContent='Cargando modelo ('+device+')…';
@@ -90,7 +95,7 @@ function tdRun(pcm,model,device,lang,status){
     else if(p.status==='done')status.textContent='Archivo del modelo preparado. Inicializando…';
    }else if(p.type==='loaded'){
     loaded=performance.now();threads=p.threads;status.textContent='Transcribiendo ('+device+')…';arm(device==='webgpu'?60000:240000);
-   }else if(p.type==='done'){clearTimeout(timer);resolve({text:p.text,loaded,threads,start});}
+   }else if(p.type==='done'){cleanup();resolve({text:p.text,loaded,threads,start});}
    else if(p.type==='error')fail(p.message);
   };
   w.postMessage({pcm,model,device,lang});
@@ -180,7 +185,10 @@ function showFile(file) {
     const status=document.createElement('p');
     status.setAttribute('role','status');
     note.textContent='Transcripción experimental en el dispositivo. La primera vez descarga un modelo de voz. Small prioriza precisión; Base reduce consumo; Tiny permite comparar velocidad, pero puede cometer más errores. Revisa el texto obtenido.';
-    result.append(heading,note,audioLanguage,modelChoice,engineChoice,auto,status,transcript,review,output);
+    const cancelButton=document.createElement('button');
+    cancelButton.textContent='Cancelar transcripción';cancelButton.style.cssText=button.style.cssText;cancelButton.hidden=true;cancelButton.style.display='none';
+    const elapsed=document.createElement('p');
+    result.append(heading,note,audioLanguage,modelChoice,engineChoice,auto,cancelButton,status,elapsed,transcript,review,output);
     auto.onclick=async()=>{
       if(tdTranscriptionBusy){status.textContent='Ya hay una transcripción en curso.';return;}
       tdTranscriptionBusy=true;
@@ -189,7 +197,11 @@ function showFile(file) {
       output.textContent='';
       transcript.value='';
       let ctx;
+      const controller=new AbortController();
+      cancelButton.hidden=false;cancelButton.style.display='block';cancelButton.onclick=()=>{controller.abort();status.textContent='Cancelando…';};
       const started=performance.now();
+      const tick=()=>{elapsed.textContent='Tiempo transcurrido: '+Math.floor((performance.now()-started)/1000)+' s';};
+      tick();const clock=setInterval(tick,1000);
       try{
         if(file.size>25*1024*1024)throw new Error('Archivo demasiado grande.');
         status.textContent='Preparando audio…';
@@ -206,12 +218,12 @@ function showFile(file) {
         const model=modelChoice.value;
         let device=engineChoice.value;
         let answer;
-        try{answer=await tdRun(pcm,model,device,audioLanguage.value,status);}
+        try{answer=await tdRun(pcm,model,device,audioLanguage.value,status,controller.signal);}
         catch(e){
-          if(device!=='webgpu')throw e;
+          if(controller.signal.aborted || device!=='webgpu')throw e;
           device='wasm';engineChoice.value='wasm';
           status.textContent='WebGPU no disponible; recuperando con CPU…';
-          answer=await tdRun(pcm,model,device,audioLanguage.value,status);
+          answer=await tdRun(pcm,model,device,audioLanguage.value,status,controller.signal);
         }
         const loaded=answer.loaded;
         const candidate=answer.text;
@@ -226,7 +238,7 @@ function showFile(file) {
         transcript.value=candidate;
         status.textContent=(transcript.value.trim()?'Transcripción terminada. Revisa posibles errores.':'No se obtuvo texto.')+timing;
       }catch(e){status.textContent='No se pudo transcribir: '+e.message;}
-      finally{if(ctx)await ctx.close().catch(()=>{});tdTranscriptionBusy=false;auto.disabled=false;engineChoice.disabled=false;modelChoice.disabled=false;audioLanguage.disabled=false;}
+      finally{clearInterval(clock);tick();cancelButton.hidden=true;cancelButton.style.display='none';cancelButton.onclick=null;if(ctx)await ctx.close().catch(()=>{});tdTranscriptionBusy=false;auto.disabled=false;engineChoice.disabled=false;modelChoice.disabled=false;audioLanguage.disabled=false;}
     };
 
     button.onclick = async () => {
