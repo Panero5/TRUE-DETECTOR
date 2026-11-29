@@ -70,6 +70,32 @@ Los resultados son orientativos y no demuestran si una persona miente.
 <script>
 let previewUrls = {};
 let tdTranscriptionBusy = false;
+let tdWorker=null, tdWorkerDevice=null;
+function tdRun(pcm,model,device,lang,status){
+ return new Promise((resolve,reject)=>{
+  if(tdWorker && tdWorkerDevice!==device){tdWorker.terminate();tdWorker=null;}
+  if(!tdWorker){tdWorker=new Worker('./transcribe-worker.js',{type:'module'});tdWorkerDevice=device;}
+  const w=tdWorker;
+  let timer,loaded,threads=1;
+  const start=performance.now();
+  const fail=message=>{clearTimeout(timer);w.terminate();if(tdWorker===w)tdWorker=null;reject(new Error(message));};
+  const arm=ms=>{clearTimeout(timer);timer=setTimeout(()=>fail('Tiempo de espera agotado'),ms);};
+  arm(device==='webgpu'?45000:180000);
+  status.textContent='Cargando modelo ('+device+')…';
+  w.onerror=e=>fail(e.message||'Error del motor');
+  w.onmessageerror=()=>fail('Error de comunicación con el motor');
+  w.onmessage=({data:p})=>{
+   if(p.type==='progress'){
+    if(p.status==='progress' && p.total>0)status.textContent='Descargando '+(p.file||'modelo')+': '+Math.min(100,Math.floor(100*p.loaded/p.total))+' %';
+    else if(p.status==='done')status.textContent='Archivo del modelo preparado. Inicializando…';
+   }else if(p.type==='loaded'){
+    loaded=performance.now();threads=p.threads;status.textContent='Transcribiendo ('+device+')…';arm(device==='webgpu'?60000:240000);
+   }else if(p.type==='done'){clearTimeout(timer);resolve({text:p.text,loaded,threads,start});}
+   else if(p.type==='error')fail(p.message);
+  };
+  w.postMessage({pcm,model,device,lang});
+ });
+}
 function tdRepeatedText(text) {
   const words = text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   for (let size=1; size<=8; size++) {
@@ -177,29 +203,21 @@ function showFile(file) {
         await ctx.close();ctx=null;
         const prepared=performance.now();
         status.textContent='Cargando modelo de voz. Puede tardar varios minutos…';
-        const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
-        env.allowLocalModels=false;
-        env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.min(4,navigator.hardwareConcurrency||1) : 1;
         const model=modelChoice.value;
-        const device=engineChoice.value;
-        if(device==='webgpu' && !(await navigator.gpu.requestAdapter())) throw new Error('Aceleración gráfica no disponible. Selecciona Motor estable (CPU).');
-        const modelKey=model+':'+device;
-        if(window.tdModelName!==modelKey){
-          if(window.tdBaseTranscriber){try{await (await window.tdBaseTranscriber).dispose();}catch(e){}}
-          window.tdBaseTranscriber=null;
-          window.tdModelName=modelKey;
+        let device=engineChoice.value;
+        let answer;
+        try{answer=await tdRun(pcm,model,device,audioLanguage.value,status);}
+        catch(e){
+          if(device!=='webgpu')throw e;
+          device='wasm';engineChoice.value='wasm';
+          status.textContent='WebGPU no disponible; recuperando con CPU…';
+          answer=await tdRun(pcm,model,device,audioLanguage.value,status);
         }
-        window.tdBaseTranscriber ||= pipeline('automatic-speech-recognition','onnx-community/whisper-'+model,{device,dtype:device==='webgpu'?'fp32':'q8'});
-        let recognizer;
-        try{recognizer=await window.tdBaseTranscriber;}catch(e){window.tdBaseTranscriber=null;throw e;}
-        const loaded=performance.now();
-        status.textContent='Transcribiendo…';
-        const lang=audioLanguage.value;
-        const answer=await recognizer(pcm,{language:lang,task:'transcribe',...(pcm.length>480000?{chunk_length_s:30,stride_length_s:5}:{}),num_beams:1,return_timestamps:false});
-        const candidate=answer.text||'';
+        const loaded=answer.loaded;
+        const candidate=answer.text;
         const ended=performance.now();
         const sec=(a,b)=>((b-a)/1000).toFixed(1)+' s';
-        const timing=' Preparación: '+sec(started,prepared)+' | Modelo: '+sec(prepared,loaded)+' | Transcripción: '+sec(loaded,ended)+' | Total: '+sec(started,ended)+' | Motor: '+(device==='webgpu'?'WebGPU':'WASM ('+env.backends.onnx.wasm.numThreads+' hilos)')+'.';
+        const timing=' Preparación: '+sec(started,prepared)+' | Modelo: '+sec(prepared,loaded)+' | Transcripción: '+sec(loaded,ended)+' | Total: '+sec(started,ended)+' | Motor: '+(device==='webgpu'?'WebGPU':'WASM ('+answer.threads+' hilos)')+'.';
         if(tdRepeatedText(candidate)){
           transcript.value='';
           status.textContent='Posible repetición anómala. Resultado no validado. Prueba Mayor precisión o revisa el audio original.'+timing;
