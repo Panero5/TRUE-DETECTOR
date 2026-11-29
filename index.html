@@ -143,15 +143,18 @@ function showFile(file) {
     modelChoice.add(new Option('Mayor precisión (Whisper Small)','small'));
     modelChoice.add(new Option('Menor consumo (Whisper Base)','base'));
     modelChoice.add(new Option('Prueba rápida (Whisper Tiny)','tiny'));
+    const audioLanguage=document.createElement('select');
+    audioLanguage.setAttribute('aria-label','Idioma del audio');
+    for(const [label,value] of [['Detectar idioma automáticamente','auto'],['Español','spanish'],['English','english'],['Deutsch','german'],['Français','french']]) audioLanguage.add(new Option(label,value));
     const status=document.createElement('p');
     status.setAttribute('role','status');
     note.textContent='Transcripción experimental en el dispositivo. La primera vez descarga un modelo de voz. Small prioriza precisión; Base reduce consumo; Tiny permite comparar velocidad, pero puede cometer más errores. Revisa el texto obtenido.';
-    result.append(heading,note,modelChoice,auto,status,transcript,review,output);
+    result.append(heading,note,audioLanguage,modelChoice,auto,status,transcript,review,output);
     auto.onclick=async()=>{
       if(tdTranscriptionBusy){status.textContent='Ya hay una transcripción en curso.';return;}
       tdTranscriptionBusy=true;
       auto.disabled=true;
-      modelChoice.disabled=true;
+      modelChoice.disabled=true;audioLanguage.disabled=true;
       output.textContent='';
       transcript.value='';
       let ctx;
@@ -183,8 +186,8 @@ function showFile(file) {
         try{recognizer=await window.tdBaseTranscriber;}catch(e){window.tdBaseTranscriber=null;throw e;}
         const loaded=performance.now();
         status.textContent='Transcribiendo…';
-        const lang={es:'spanish',en:'english',de:'german',fr:'french'}[document.getElementById('language').value];
-        const answer=await recognizer(pcm,{language:lang,task:'transcribe',...(pcm.length>480000?{chunk_length_s:30,stride_length_s:5}:{}),num_beams:1,return_timestamps:false});
+        const lang=audioLanguage.value;
+        const answer=await recognizer(pcm,{...(lang==='auto'?{}:{language:lang}),task:'transcribe',...(pcm.length>480000?{chunk_length_s:30,stride_length_s:5}:{}),num_beams:1,return_timestamps:false});
         const candidate=answer.text||'';
         const ended=performance.now();
         const sec=(a,b)=>((b-a)/1000).toFixed(1)+' s';
@@ -197,7 +200,7 @@ function showFile(file) {
         transcript.value=candidate;
         status.textContent=(transcript.value.trim()?'Transcripción terminada. Revisa posibles errores.':'No se obtuvo texto.')+timing;
       }catch(e){status.textContent='No se pudo transcribir: '+e.message;}
-      finally{if(ctx)await ctx.close().catch(()=>{});tdTranscriptionBusy=false;auto.disabled=false;modelChoice.disabled=false;}
+      finally{if(ctx)await ctx.close().catch(()=>{});tdTranscriptionBusy=false;auto.disabled=false;modelChoice.disabled=false;audioLanguage.disabled=false;}
     };
 
     button.onclick = async () => {
