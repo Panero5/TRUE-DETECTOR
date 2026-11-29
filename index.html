@@ -24,7 +24,7 @@ footer{text-align:center;color:#aab8c9;font-size:12px;margin:30px 0}
 <body>
 <header>
 <div class="logo">TRUE DETECTOR</div>
-<small>Versión experimental 2026-11-29.2</small>
+<small>Versión experimental 2026-11-29.3</small>
 <h1>Detector de Manipulación</h1>
 <p>Herramienta inicial para organizar el análisis de audios e imágenes.</p>
 </header>
@@ -308,7 +308,19 @@ for (const id of ['audio','photo','video']) document.getElementById(id).addEvent
   } catch(e) { document.getElementById('finalResult').textContent = 'No se pudo recibir el archivo. Intenta compartirlo de nuevo.'; }
   finally { if(id || params.has('shareError')) history.replaceState(null,'',location.pathname); }
 })();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(async registration=>{
+    await registration.update();
+    if(!crossOriginIsolated){
+      const hint=document.createElement('p');
+      hint.textContent='Aceleración multinúcleo experimental: disponible tras volver a abrir la página si el navegador es compatible.';
+      document.querySelector('header').appendChild(hint);
+    }
+  }).catch(console.error);
+}
+const engineInfo=document.createElement('p');
+engineInfo.textContent='Aislamiento multinúcleo: '+(crossOriginIsolated?'activo':'inactivo')+' · Núcleos disponibles: '+(navigator.hardwareConcurrency||1);
+document.querySelector('header').appendChild(engineInfo);
 </script>
 </body>
 </html>
