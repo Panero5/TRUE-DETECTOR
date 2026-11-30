@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TRUE DETECTOR - Vosk</title><style>body{background:#101827;color:white;font:18px Arial;padding:24px}button,input{margin:12px 0;max-width:100%}pre{white-space:pre-wrap}</style><h1>TRUE DETECTOR</h1><h2>Prueba independiente de Vosk · revisión 5 híbrida experimental</h2><p>El audio se procesa localmente. La primera prueba descarga el modelo.</p><input id="audio" type="file" accept="audio/*"><button id="run">Transcribir en español</button><label><input type="checkbox" id="gain" checked> Normalizar audio suave</label><p id="status"></p><pre id="result"></pre><p id="metrics"></p><p id="uncertain"></p><button id="review" disabled>Revisar fragmento dudoso con Whisper</button><pre id="reviewResult"></pre><a style="color:white" href="./vosk-test-v3.html">Volver a revisión 3</a><script src="https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js"></script><script>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TRUE DETECTOR - Vosk</title><style>body{background:#101827;color:white;font:18px Arial;padding:24px}button,input{margin:12px 0;max-width:100%}pre{white-space:pre-wrap}</style><h1>TRUE DETECTOR</h1><h2>Prueba independiente de Vosk · revisión 6 híbrida experimental</h2><p>El audio se procesa localmente. La primera prueba descarga el modelo.</p><input id="audio" type="file" accept="audio/*"><button id="run">Transcribir en español</button><label><input type="checkbox" id="gain" checked> Normalizar audio suave</label><p id="status"></p><pre id="result"></pre><p id="metrics"></p><p id="uncertain"></p><button id="review" disabled>Contrastar transcripción con Whisper</button><pre id="reviewResult"></pre><a style="color:white" href="./vosk-test-v3.html">Volver a revisión 3</a><script src="https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js"></script><script>
 let model,sharedFile,reviewPCM,reviewWords=[];
 const run=document.getElementById('run'),status=document.getElementById('status'),result=document.getElementById('result');
 (async()=>{const id=new URLSearchParams(location.search).get('audio');if(!id||! /^[a-f0-9-]{36}$/i.test(id))return;try{const cache=await caches.open('true-detector-vosk-v1');const key=new URL('vosk-input/'+id,location.href);const response=await cache.match(key);if(!response)throw Error('Audio no encontrado');sharedFile=new File([await response.blob()],decodeURIComponent(response.headers.get('X-File-Name')||'audio'),{type:response.headers.get('Content-Type')||''});await cache.delete(key);status.textContent='Audio recibido: '+sharedFile.name;history.replaceState(null,'',location.pathname);}catch(e){status.textContent=e.message;}})();
@@ -71,7 +71,7 @@ run.onclick=async()=>{
 document.getElementById('review').onclick=()=>{
  const button=document.getElementById('review'),out=document.getElementById('reviewResult');
  if(!reviewPCM||!reviewWords.length)return;
- const first=reviewWords[0],start=Math.max(0,Math.floor((first.start-1.5)*16000)),end=Math.min(reviewPCM.length,Math.ceil((first.end+1.5)*16000));
+ const start=0,end=reviewPCM.length;
  if(end<=start)return;
  button.disabled=true;run.disabled=true;const t=performance.now();
  let worker,timer;
@@ -79,7 +79,7 @@ document.getElementById('review').onclick=()=>{
  try{worker=new Worker('./transcribe-worker.js',{type:'module'});
  timer=setTimeout(()=>finish('Tiempo de revisión agotado'),120000);
  worker.onerror=e=>finish('Error: '+e.message);
- worker.onmessage=({data:m})=>{if(m.type==='done')finish('Fragmento '+(start/16000).toFixed(1)+'–'+(end/16000).toFixed(1)+' s: '+m.text+' | Revisión: '+((performance.now()-t)/1000).toFixed(1)+' s. No sustituye automáticamente el texto.');else if(m.type==='error')finish(m.message);else out.textContent='Cargando o revisando fragmento…';};
+ worker.onmessage=({data:m})=>{if(m.type==='done')finish('Audio completo '+(start/16000).toFixed(1)+'–'+(end/16000).toFixed(1)+' s: '+m.text+' | Revisión: '+((performance.now()-t)/1000).toFixed(1)+' s. No sustituye automáticamente el texto.');else if(m.type==='error')finish(m.message);else out.textContent='Cargando o contrastando audio completo…';};
  const pcm=reviewPCM.slice(start,end);worker.postMessage({pcm,lang:'spanish',model:'base',device:'wasm'},[pcm.buffer]);
  }catch(e){finish(e.message);}
 };
