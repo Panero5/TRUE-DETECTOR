@@ -12,7 +12,7 @@ self.onmessage=async({data:m})=>{
   if(gain>1.2)for(let i=0;i<m.pcm.length;i++)m.pcm[i]*=gain;
   const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
   env.allowLocalModels=false;
-  env.backends.onnx.wasm.numThreads=self.crossOriginIsolated?Math.min([4,6,8].includes(m.threads)?m.threads:4,navigator.hardwareConcurrency||1):1;
+  env.backends.onnx.wasm.numThreads=1;
   if(m.device==='webgpu' && (!navigator.gpu || !(await navigator.gpu.requestAdapter()))) throw Error('WebGPU no disponible');
   const next=m.model+':'+m.device;
   if(key!==next){if(recognizer)await recognizer.dispose();recognizer=null;key=next;}
