@@ -1,0 +1,64 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TRUE DETECTOR - Vosk</title><style>body{background:#101827;color:white;font:18px Arial;padding:24px}button,input{margin:12px 0;max-width:100%}pre{white-space:pre-wrap}</style><h1>TRUE DETECTOR</h1><h2>Prueba independiente de Vosk · revisión 3</h2><p>El audio se procesa localmente. La primera prueba descarga el modelo.</p><input id="audio" type="file" accept="audio/*"><button id="run">Transcribir en español</button><p id="status"></p><pre id="result"></pre><p id="metrics"></p><p id="uncertain"></p><a style="color:white" href="./vosk-test.html">Volver a revisión 2</a><script src="https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js"></script><script>
+let model,sharedFile;
+const run=document.getElementById('run'),status=document.getElementById('status'),result=document.getElementById('result');
+(async()=>{const id=new URLSearchParams(location.search).get('audio');if(!id||! /^[a-f0-9-]{36}$/i.test(id))return;try{const cache=await caches.open('true-detector-vosk-v1');const key=new URL('vosk-input/'+id,location.href);const response=await cache.match(key);if(!response)throw Error('Audio no encontrado');sharedFile=new File([await response.blob()],decodeURIComponent(response.headers.get('X-File-Name')||'audio'),{type:response.headers.get('Content-Type')||''});await cache.delete(key);status.textContent='Audio recibido: '+sharedFile.name;history.replaceState(null,'',location.pathname);}catch(e){status.textContent=e.message;}})();
+
+const metrics=document.getElementById('metrics'), uncertain=document.getElementById('uncertain');
+let loadFailed=false;
+function recognize(rec,pcm,onProgress){
+ return new Promise((resolve,reject)=>{
+  const parts=[],words=[];let offset=0,finalizing=false,settled=false;
+  const samples=pcm.getChannelData(0),rate=pcm.sampleRate;
+  const timer=setTimeout(()=>finish(Error('Tiempo de reconocimiento agotado')),120000);
+  function finish(error){if(settled)return;settled=true;clearTimeout(timer);if(error)reject(error);else resolve({text:parts.join(' '),words});}
+  function next(){if(settled)return;try{
+   if(offset>=samples.length){finalizing=true;rec.retrieveFinalResult();return;}
+   const end=Math.min(offset+rate*2,samples.length);
+   const chunk=samples.subarray(offset,end);offset=end;
+   rec.acceptWaveformFloat(chunk,rate);
+  }catch(e){finish(e);}}
+  rec.on('error',m=>finish(Error(m.error||'Error del motor')));
+  rec.on('result',m=>{if(settled)return;const r=m.result||{};if(r.text)parts.push(r.text);if(Array.isArray(r.result))words.push(...r.result);if(finalizing)finish();else{onProgress(offset/samples.length,parts.join(' '));next();}});
+  rec.on('partialresult',()=>{if(!settled&&!finalizing){onProgress(offset/samples.length,parts.join(' '));next();}});
+  try{rec.setWords(true);next();}catch(e){finish(e);}
+ });
+}
+run.onclick=async()=>{
+ const file=document.getElementById('audio').files[0]||sharedFile;
+ if(!file){status.textContent='Selecciona un audio';return;}
+ if(loadFailed){status.textContent='Recarga la página antes de reintentar';return;}
+ run.disabled=true;let ctx,rec,clock,timer;result.textContent=metrics.textContent=uncertain.textContent='';
+ const start=performance.now();let phase='Preparando audio',prep=0,load=0,infer=0;
+ const seconds=n=>(n/1000).toFixed(1)+' s';
+ const tick=()=>status.textContent=phase+' · '+seconds(performance.now()-start);
+ clock=setInterval(tick,250);tick();
+ try{
+  if(file.size>20*1024*1024)throw Error('Máximo 20 MB');
+  ctx=new AudioContext({sampleRate:16000});
+  const decoded=await ctx.decodeAudioData(await file.arrayBuffer());
+  if(decoded.duration>60||!decoded.length)throw Error('Audio vacío o superior a 60 segundos');
+  let pcm=decoded;
+  if(decoded.sampleRate!==16000||decoded.numberOfChannels!==1){
+   const offline=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000);
+   const src=offline.createBufferSource();src.buffer=decoded;src.connect(offline.destination);src.start();pcm=await offline.startRendering();
+  }
+  await ctx.close();ctx=null;prep=performance.now()-start;
+  if(!model){
+   phase='Cargando modelo español';const t=performance.now();
+   const pending=Vosk.createModel('https://huggingface.co/Andesprit/vosk-small/resolve/main/vosk-model-small-es-0.42.tar.gz');
+   try{model=await Promise.race([pending,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('El modelo no respondió en 180 segundos')),180000);})]);}
+   catch(e){loadFailed=true;pending.then(m=>m.terminate()).catch(()=>{});throw e;}
+   finally{clearTimeout(timer);}
+   load=performance.now()-t;
+  }
+  phase='Transcribiendo';const t=performance.now();rec=new model.KaldiRecognizer(16000);
+  const output=await recognize(rec,pcm,(fraction,text)=>{phase='Transcribiendo '+Math.min(99,Math.floor(fraction*100))+'%';result.textContent=text;});
+  infer=performance.now()-t;result.textContent=output.text||'No se reconocieron palabras.';
+  const low=output.words.filter(w=>typeof w.conf==='number'&&w.conf<0.7).map(w=>w.word);
+  if(low.length)uncertain.textContent='Palabras para revisar (confianza baja del motor): '+low.join(', ');
+  metrics.textContent='Preparación: '+seconds(prep)+' | Modelo: '+(load?seconds(load):'reutilizado')+' | Reconocimiento: '+seconds(infer)+' | Total: '+seconds(performance.now()-start);
+  clearInterval(clock);status.textContent='Transcripción finalizada';
+ }catch(e){clearInterval(clock);status.textContent='Error: '+e.message;}
+ finally{clearInterval(clock);clearTimeout(timer);if(rec)try{rec.remove();}catch(e){}if(ctx)try{await ctx.close();}catch(e){}run.disabled=false;}
+};
+</script></html>
