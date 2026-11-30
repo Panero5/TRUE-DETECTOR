@@ -197,7 +197,7 @@ function showFile(file) {
     cancelButton.textContent='Cancelar transcripción';cancelButton.style.cssText=button.style.cssText;cancelButton.hidden=true;cancelButton.style.display='none';
     const elapsed=document.createElement('p');
     result.append(heading,note,audioLanguage,modelChoice,engineChoice,auto,cancelButton,status,elapsed,transcript,review,output);
-    const voskButton=document.createElement('button');voskButton.textContent='Probar Vosk con este audio';voskButton.style.cssText=button.style.cssText;result.appendChild(voskButton);voskButton.onclick=async()=>{try{const id=crypto.randomUUID();const cache=await caches.open('true-detector-vosk-v1');await cache.put(new URL('vosk-input/'+id,location.href),new Response(file,{headers:{'Content-Type':file.type||'application/octet-stream','X-File-Name':encodeURIComponent(file.name)}}));location.href='./vosk-test-v4.html?audio='+id;}catch(e){status.textContent='No se pudo transferir el audio: '+e.message;}};
+    const voskButton=document.createElement('button');voskButton.textContent='Probar Vosk con este audio';voskButton.style.cssText=button.style.cssText;result.appendChild(voskButton);voskButton.onclick=async()=>{try{const id=crypto.randomUUID();const cache=await caches.open('true-detector-vosk-v1');await cache.put(new URL('vosk-input/'+id,location.href),new Response(file,{headers:{'Content-Type':file.type||'application/octet-stream','X-File-Name':encodeURIComponent(file.name)}}));location.href='./vosk-test-v5.html?audio='+id;}catch(e){status.textContent='No se pudo transferir el audio: '+e.message;}};
     auto.onclick=async()=>{
       if(tdTranscriptionBusy){status.textContent='Ya hay una transcripción en curso.';return;}
       tdTranscriptionBusy=true;
