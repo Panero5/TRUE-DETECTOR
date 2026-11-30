@@ -24,7 +24,7 @@ footer{text-align:center;color:#aab8c9;font-size:12px;margin:30px 0}
 <body>
 <header>
 <div class="logo">TRUE DETECTOR</div>
-<small>Versión experimental 2026-11-30.2</small>
+<small>Versión experimental 2026-11-30.3</small>
 <h1>Detector de Manipulación</h1>
 <p>Herramienta inicial para organizar el análisis de audios e imágenes.</p>
 </header>
@@ -76,7 +76,7 @@ function tdRun(pcm,model,device,lang,status,signal,threadsRequested=4){
  return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(new Error('Transcripción cancelada'));return;}
   if(tdWorker && (tdWorkerDevice!==device+':'+threadsRequested || tdWorkerModel!==model)){tdWorker.terminate();tdWorker=null;}
-  if(!tdWorker){tdWorker=new Worker('./transcribe-worker.js?v=20261129.5',{type:'module'});tdWorkerDevice=device+':'+threadsRequested;tdWorkerModel=model;}
+  if(!tdWorker){tdWorker=new Worker('./transcribe-worker.js?v=20261130.3',{type:'module'});tdWorkerDevice=device+':'+threadsRequested;tdWorkerModel=model;}
   const w=tdWorker;
   let timer,loaded,threads=1;
   const downloadProgress=new Map();
@@ -186,7 +186,8 @@ function showFile(file) {
     audioLanguage.value=({es:'spanish',en:'english',de:'german',fr:'french'})[document.getElementById('language').value]||'spanish';
     const engineChoice=document.createElement('select');
     engineChoice.setAttribute('aria-label','Motor de procesamiento');
-    engineChoice.add(new Option('CPU · 4 hilos (estable)','wasm'));
+    engineChoice.add(new Option('CPU · hasta 4 hilos (estable)','wasm'));
+    if(crossOriginIsolated && navigator.hardwareConcurrency>=6) engineChoice.add(new Option('CPU · 6 hilos (prueba)','wasm6'));
     if(crossOriginIsolated && navigator.hardwareConcurrency>=8) engineChoice.add(new Option('CPU · 8 hilos (prueba)','wasm8'));
     if(navigator.gpu) engineChoice.add(new Option('Aceleración gráfica (experimental)','webgpu'));
     const status=document.createElement('p');
@@ -229,8 +230,8 @@ function showFile(file) {
         const prepared=performance.now();
         status.textContent='Cargando modelo de voz. Puede tardar varios minutos…';
         const model=modelChoice.value;
-        const requestedThreads=engineChoice.value==='wasm8'?8:4;
-        let device=engineChoice.value==='wasm8'?'wasm':engineChoice.value;
+        const requestedThreads=engineChoice.value==='wasm8'?8:engineChoice.value==='wasm6'?6:4;
+        let device=engineChoice.value.startsWith('wasm')?'wasm':engineChoice.value;
         let answer;
         try{answer=await tdRun(pcm,model,device,audioLanguage.value,status,controller.signal,requestedThreads);}
         catch(e){
