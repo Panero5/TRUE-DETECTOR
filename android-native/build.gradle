@@ -5,6 +5,7 @@ plugins {
 android {
     namespace 'com.truedetector.app'
     compileSdk 35
+    androidResources { noCompress += ['onnx'] }
     defaultConfig {
         applicationId 'com.truedetector.app'
         minSdk 29
