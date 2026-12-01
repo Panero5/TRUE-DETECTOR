@@ -9,7 +9,7 @@ import android.widget.TextView
 import java.io.File
 import java.util.concurrent.Executors
 
-// Initial native import component; ASR integration pending.
+// Native audio import and recognition pipeline.
 class AudioShareActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,11 +40,29 @@ class AudioShareActivity : Activity() {
                 } ?: error("No se pudo abrir el audio")
                 val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
                 val threads = if (manager.isLowRamDevice) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
-                runOnUiThread { label.text = "Audio recibido. Hilos previstos: $threads. Motor ASR pendiente de integración." }
+                runOnUiThread { label.text = "Decodificando audio..." }
+                val start = android.os.SystemClock.elapsedRealtime()
+                val pcm = AudioDecoder.decode(file)
+                val decoded = android.os.SystemClock.elapsedRealtime()
+                val language = preferencesLanguage()
+                runOnUiThread { label.text = "Transcribiendo localmente..." }
+                val result = NativeTranscriber(File(filesDir, "whisper-small"), threads).transcribe(pcm, 16000, language)
+                val end = android.os.SystemClock.elapsedRealtime()
+                runOnUiThread {
+                    label.text = (if (result.isBlank()) "No se obtuvo texto." else result) +
+                        "\nPreparación: " + (decoded-start)/1000.0 + " s" +
+                        "\nReconocimiento: " + (end-decoded)/1000.0 + " s"
+                }
+            } catch (e: LinkageError) {
+                runOnUiThread { label.text = "Biblioteca nativa no disponible." }
             } catch (e: Exception) {
                 runOnUiThread { label.text = "Error al importar audio: ${e.message}" }
             } finally { file.delete() }
         }
+    }
+    private fun preferencesLanguage(): String {
+        val lang = getSharedPreferences("settings", MODE_PRIVATE).getString("audio_language", "es")
+        return if (lang in setOf("es","en","de","fr")) lang!! else "es"
     }
     override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
 }
