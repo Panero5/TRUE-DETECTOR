@@ -46,7 +46,16 @@ class AudioShareActivity : Activity() {
                 val decoded = android.os.SystemClock.elapsedRealtime()
                 val language = preferencesLanguage()
                 runOnUiThread { label.text = "Transcribiendo localmente..." }
-                val result = NativeTranscriber(File(filesDir, "whisper-small"), threads).transcribe(pcm, 16000, language)
+                val modelDir = File(filesDir, "whisper-small").apply { mkdirs() }
+                for (name in listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt")) {
+                    val destination = File(modelDir, name)
+                    if (!destination.exists()) {
+                        val temp = File(modelDir, "$name.tmp")
+                        assets.open("whisper-small/$name").use { input -> temp.outputStream().use { input.copyTo(it) } }
+                        check(temp.renameTo(destination)) { "No se pudo preparar el modelo" }
+                    }
+                }
+                val result = NativeTranscriber(modelDir, threads).transcribe(pcm, 16000, language)
                 val end = android.os.SystemClock.elapsedRealtime()
                 runOnUiThread {
                     label.text = (if (result.isBlank()) "No se obtuvo texto." else result) +
