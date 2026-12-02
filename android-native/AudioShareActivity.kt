@@ -15,7 +15,20 @@ class AudioShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val label = TextView(this)
-        setContentView(label)
+        val scroll = android.widget.ScrollView(this)
+        val density = resources.displayMetrics.density
+        val padding = (20 * density).toInt()
+        label.textSize = 18f
+        label.setTextIsSelectable(true)
+        label.setPadding(padding, padding, padding, padding)
+        scroll.addView(label)
+        scroll.setOnApplyWindowInsetsListener { view, insets ->
+            @Suppress("DEPRECATION")
+            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            insets
+        }
+        setContentView(scroll)
+        scroll.requestApplyInsets()
         val uri = if (intent.action == Intent.ACTION_SEND) {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
