@@ -55,7 +55,9 @@ class AudioShareActivity : Activity() {
                         check(temp.renameTo(destination)) { "No se pudo preparar el modelo" }
                     }
                 }
-                val result = NativeTranscriber(modelDir, threads).transcribe(pcm, 16000, language)
+                val result = NativeTranscriber(modelDir, threads).transcribe(pcm, 16000, language) { done, total ->
+                    runOnUiThread { label.text = "Transcribiendo localmente... ${done * 100L / total}%" }
+                }
                 val end = android.os.SystemClock.elapsedRealtime()
                 runOnUiThread {
                     label.text = (if (result.isBlank()) "No se obtuvo texto." else result) +
