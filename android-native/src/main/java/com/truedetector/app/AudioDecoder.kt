@@ -30,9 +30,9 @@ object AudioDecoder {
             var encoding = AudioFormat.ENCODING_PCM_16BIT
             var inputEnded = false
             var outputEnded = false
-            val mono = FloatArray(30 * 192000)
+            val mono = FloatArray(120 * 192000)
             var count = 0
-            val deadline = SystemClock.elapsedRealtime() + 30000
+            val deadline = SystemClock.elapsedRealtime() + 120000
             while (!outputEnded) {
                 check(!Thread.currentThread().isInterrupted && SystemClock.elapsedRealtime() < deadline) { "Audio decoding timed out or cancelled" }
                 if (!inputEnded) {
@@ -71,7 +71,7 @@ object AudioDecoder {
                             else -> error("Unsupported PCM encoding")
                         }
                         while (b.remaining() >= bytes * channels) {
-                            require(count < rate * 30 && count < mono.size) { "Experimental audio limit: 30 seconds" }
+                            require(count < rate * 120 && count < mono.size) { "Límite experimental: 120 segundos" }
                             var sum = 0f
                             repeat(channels) { sum += if(bytes == 2) b.short / 32768f else b.float }
                             mono[count++] = sum / channels
