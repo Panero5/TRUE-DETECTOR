@@ -6,6 +6,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.app.ActivityManager
 import android.widget.TextView
+import android.widget.ScrollView
+import android.view.WindowManager
+import android.view.WindowInsets
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -15,12 +18,30 @@ class AudioShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val label = TextView(this)
-        setContentView(label)
+        val scroll = ScrollView(this).apply {
+            addView(label)
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setOnApplyWindowInsetsListener { view, insets ->
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    view.setPadding(pad + bars.left, pad + bars.top, pad + bars.right, pad + bars.bottom)
+                } else {
+                    @Suppress("DEPRECATION")
+                    view.setPadding(pad + insets.systemWindowInsetLeft, pad + insets.systemWindowInsetTop, pad + insets.systemWindowInsetRight, pad + insets.systemWindowInsetBottom)
+                }
+                insets
+            }
+        }
+        label.textSize = 18f
+        label.setTextIsSelectable(true)
+        setContentView(scroll)
+        scroll.requestApplyInsets()
         val uri = if (intent.action == Intent.ACTION_SEND) {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
         } else intent.data
         if (uri == null) { label.text = "No se recibió audio"; return }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         label.text = "Preparando audio localmente..."
         worker.execute {
             val file = File.createTempFile("td-audio-", ".bin", cacheDir)
@@ -68,12 +89,19 @@ class AudioShareActivity : Activity() {
                 runOnUiThread { label.text = "Biblioteca nativa no disponible." }
             } catch (e: Exception) {
                 runOnUiThread { label.text = "Error al importar audio: ${e.message}" }
-            } finally { file.delete() }
+            } finally {
+                file.delete()
+                runOnUiThread { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            }
         }
     }
     private fun preferencesLanguage(): String {
         val lang = getSharedPreferences("settings", MODE_PRIVATE).getString("audio_language", "es")
         return if (lang in setOf("es","en","de","fr")) lang!! else "es"
     }
-    override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        worker.shutdownNow()
+        super.onDestroy()
+    }
 }
