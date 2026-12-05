@@ -23,10 +23,10 @@ class AudioShareActivity : Activity() {
             v.setPadding(pad + (bars?.left ?: insets.systemWindowInsetLeft), pad + (bars?.top ?: insets.systemWindowInsetTop), pad + (bars?.right ?: insets.systemWindowInsetRight), pad + (bars?.bottom ?: insets.systemWindowInsetBottom))
             insets
         }
-        root.addView(TextView(this).apply { text = "TRUE DETECTOR"; textSize = 24f; setTextColor(Color.rgb(22,45,75)) })
+        root.addView(TextView(this).apply { text = "TRUE DETECTOR · Beta 24"; textSize = 24f; setTextColor(Color.rgb(22,45,75)) })
         root.addView(TextView(this).apply { text = "Transcripción local · privada"; textSize = 14f; setTextColor(Color.DKGRAY) })
-        label = TextView(this).apply { textSize = 18f; setTextColor(Color.BLACK); setPadding(0,pad,0,pad); setTextIsSelectable(true) }
-        root.addView(ScrollView(this).apply { addView(label) }, LinearLayout.LayoutParams(-1,0,1f))
+        label = TextView(this).apply { textSize = 18f; setTextColor(Color.BLACK); setPadding(0,pad,0,pad); setTextIsSelectable(false) }
+        root.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = true; addView(label) }, LinearLayout.LayoutParams(-1,0,1f))
         setContentView(root)
         root.requestApplyInsets()
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, IntentFilter(TranscriptionService.ACTION), Context.RECEIVER_NOT_EXPORTED)
