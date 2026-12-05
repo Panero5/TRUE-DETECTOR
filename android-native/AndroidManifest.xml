@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application android:label="True Detector Native" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+        <service android:name=".TranscriptionService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <activity android:name=".AudioShareActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
