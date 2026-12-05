@@ -33,8 +33,12 @@ jobs:
       - name: Compile
         working-directory: android-native
         run: gradle assembleDebug --stacktrace
+      - name: Name Beta 24 APK
+        run: |
+          mkdir -p dist
+          cp android-native/build/outputs/apk/debug/*.apk dist/24-TrueDetector.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: true-detector-native-debug
-          path: android-native/build/outputs/apk/debug/*.apk
+          name: 24-TrueDetector
+          path: dist/24-TrueDetector.apk
           if-no-files-found: error
