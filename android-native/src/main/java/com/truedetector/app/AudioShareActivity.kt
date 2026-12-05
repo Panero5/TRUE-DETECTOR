@@ -1,77 +1,46 @@
 package com.truedetector.app
-
 import android.app.Activity
-import android.content.Intent
+import android.content.*
 import android.net.Uri
 import android.os.Bundle
-import android.app.ActivityManager
-import android.widget.TextView
-import java.io.File
-import java.util.concurrent.Executors
-
-// Native audio import and recognition pipeline.
+import android.os.Build
+import android.graphics.Color
+import android.widget.*
+import android.view.View
 class AudioShareActivity : Activity() {
-    private val worker = Executors.newSingleThreadExecutor()
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val label = TextView(this)
-        setContentView(label)
-        val uri = if (intent.action == Intent.ACTION_SEND) {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-        } else intent.data
-        if (uri == null) { label.text = "No se recibió audio"; return }
-        label.text = "Preparando audio localmente..."
-        worker.execute {
-            val file = File.createTempFile("td-audio-", ".bin", cacheDir)
-            try {
-                contentResolver.openInputStream(uri)?.use { input ->
-                    file.outputStream().use { output ->
-                        val buffer = ByteArray(65536)
-                        var total = 0L
-                        while (true) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            total += n
-                            require(total <= 25L * 1024 * 1024) { "Audio demasiado grande" }
-                            output.write(buffer, 0, n)
-                        }
-                    }
-                } ?: error("No se pudo abrir el audio")
-                val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-                val threads = if (manager.isLowRamDevice) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
-                runOnUiThread { label.text = "Decodificando audio..." }
-                val start = android.os.SystemClock.elapsedRealtime()
-                val pcm = AudioDecoder.decode(file)
-                val decoded = android.os.SystemClock.elapsedRealtime()
-                val language = preferencesLanguage()
-                runOnUiThread { label.text = "Transcribiendo localmente..." }
-                val modelDir = File(filesDir, "whisper-small").apply { mkdirs() }
-                for (name in listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt")) {
-                    val destination = File(modelDir, name)
-                    if (!destination.exists()) {
-                        val temp = File(modelDir, "$name.tmp")
-                        assets.open("whisper-small/$name").use { input -> temp.outputStream().use { input.copyTo(it) } }
-                        check(temp.renameTo(destination)) { "No se pudo preparar el modelo" }
-                    }
-                }
-                val result = NativeTranscriber(modelDir, threads).transcribe(pcm, 16000, language)
-                val end = android.os.SystemClock.elapsedRealtime()
-                runOnUiThread {
-                    label.text = (if (result.isBlank()) "No se obtuvo texto." else result) +
-                        "\nPreparación: " + (decoded-start)/1000.0 + " s" +
-                        "\nReconocimiento: " + (end-decoded)/1000.0 + " s"
-                }
-            } catch (e: LinkageError) {
-                runOnUiThread { label.text = "Biblioteca nativa no disponible." }
-            } catch (e: Exception) {
-                runOnUiThread { label.text = "Error al importar audio: ${e.message}" }
-            } finally { file.delete() }
+    private lateinit var label: TextView
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            label.text = intent?.getStringExtra("message") ?: TranscriptionService.state
         }
     }
-    private fun preferencesLanguage(): String {
-        val lang = getSharedPreferences("settings", MODE_PRIVATE).getString("audio_language", "es")
-        return if (lang in setOf("es","en","de","fr")) lang!! else "es"
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(245,247,250)) }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(android.view.WindowInsets.Type.systemBars()) else null
+            v.setPadding(pad + (bars?.left ?: insets.systemWindowInsetLeft), pad + (bars?.top ?: insets.systemWindowInsetTop), pad + (bars?.right ?: insets.systemWindowInsetRight), pad + (bars?.bottom ?: insets.systemWindowInsetBottom))
+            insets
+        }
+        root.addView(TextView(this).apply { text = "TRUE DETECTOR"; textSize = 24f; setTextColor(Color.rgb(22,45,75)) })
+        root.addView(TextView(this).apply { text = "Transcripción local · privada"; textSize = 14f; setTextColor(Color.DKGRAY) })
+        label = TextView(this).apply { textSize = 18f; setTextColor(Color.BLACK); setPadding(0,pad,0,pad); setTextIsSelectable(true) }
+        root.addView(ScrollView(this).apply { addView(label) }, LinearLayout.LayoutParams(-1,0,1f))
+        setContentView(root)
+        root.requestApplyInsets()
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, IntentFilter(TranscriptionService.ACTION), Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(receiver, IntentFilter(TranscriptionService.ACTION))
+        label.text = TranscriptionService.state.ifBlank { "Comparte un audio desde WhatsApp." }
+        if (savedInstanceState == null) {
+            @Suppress("DEPRECATION")
+            val uri = if (intent.action == Intent.ACTION_SEND) intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) else intent.data
+            if (uri != null) {
+                val job = Intent(this, TranscriptionService::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startForegroundService(job)
+            }
+        }
     }
-    override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
+    override fun onResume() { super.onResume(); if (::label.isInitialized && TranscriptionService.state.isNotBlank()) label.text = TranscriptionService.state }
+    override fun onDestroy() { unregisterReceiver(receiver); super.onDestroy() }
 }
