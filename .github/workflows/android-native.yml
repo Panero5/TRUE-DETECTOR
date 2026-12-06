@@ -36,9 +36,9 @@ jobs:
       - name: Name Beta 24 APK
         run: |
           mkdir -p dist
-          cp android-native/build/outputs/apk/debug/*.apk dist/24-TrueDetector.apk
+          cp android-native/build/outputs/apk/debug/*.apk dist/24-TrueDetector-Independent.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 24-TrueDetector
-          path: dist/24-TrueDetector.apk
+          name: 24-TrueDetector-Independent
+          path: dist/24-TrueDetector-Independent.apk
           if-no-files-found: error
