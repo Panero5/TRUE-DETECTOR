@@ -32,7 +32,7 @@ jobs:
           done
       - name: Compile
         working-directory: android-native
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --stacktrace --max-workers=1 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
       - name: Name Beta 24 APK
         run: |
           mkdir -p dist
