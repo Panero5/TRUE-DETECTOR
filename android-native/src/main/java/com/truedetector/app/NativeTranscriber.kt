@@ -9,7 +9,6 @@ class NativeTranscriber(private val modelDir: File, private val threads: Int) {
     fun transcribe(samples: FloatArray, sampleRate: Int, language: String): String {
         require(language in setOf("es", "en", "de", "fr"))
         require(sampleRate == 16000 && samples.isNotEmpty())
-        require(samples.size <= 30 * sampleRate) { "Maximum segment: 30 seconds" }
         fun path(name: String): String = File(modelDir, name).also {
             require(it.isFile && it.length() > 0) { "Missing model file: $name" }
         }.absolutePath
@@ -30,12 +29,20 @@ class NativeTranscriber(private val modelDir: File, private val threads: Int) {
         )
         val recognizer = OfflineRecognizer(config = config)
         try {
-            val stream = recognizer.createStream()
-            try {
-                stream.acceptWaveform(samples, sampleRate = sampleRate)
-                recognizer.decode(stream)
-                return recognizer.getResult(stream).text.trim()
-            } finally { stream.release() }
+            val parts = mutableListOf<String>()
+            var start = 0
+            while (start < samples.size) {
+                check(!Thread.currentThread().isInterrupted)
+                val end = minOf(start + 25 * sampleRate, samples.size)
+                val stream = recognizer.createStream()
+                try {
+                    stream.acceptWaveform(samples.copyOfRange(start, end), sampleRate = sampleRate)
+                    recognizer.decode(stream)
+                    parts.add(recognizer.getResult(stream).text.trim())
+                } finally { stream.release() }
+                start = end
+            }
+            return parts.filter { it.isNotBlank() }.joinToString(" ")
         } finally { recognizer.release() }
     }
 }

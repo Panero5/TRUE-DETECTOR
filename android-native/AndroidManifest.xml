@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
-    <application android:label="24 True Detector" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+    <application android:label="25 True Detector" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <service android:name="com.truedetector.app.TranscriptionService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <activity android:name="com.truedetector.app.AudioShareActivity" android:exported="true">
             <intent-filter>
