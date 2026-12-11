@@ -20,8 +20,8 @@ class PhotoShareActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
             setOnApplyWindowInsetsListener { v, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                v.setPadding(24 + bars.left, 24 + bars.top, 24 + bars.right, 24 + bars.bottom)
+                val bars = if (android.os.Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()) else null
+                v.setPadding(24 + (bars?.left ?: insets.systemWindowInsetLeft), 24 + (bars?.top ?: insets.systemWindowInsetTop), 24 + (bars?.right ?: insets.systemWindowInsetRight), 24 + (bars?.bottom ?: insets.systemWindowInsetBottom))
                 insets
             }
         }

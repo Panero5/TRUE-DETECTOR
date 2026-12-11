@@ -23,7 +23,7 @@ class AudioShareActivity : Activity() {
             v.setPadding(pad + (bars?.left ?: insets.systemWindowInsetLeft), pad + (bars?.top ?: insets.systemWindowInsetTop), pad + (bars?.right ?: insets.systemWindowInsetRight), pad + (bars?.bottom ?: insets.systemWindowInsetBottom))
             insets
         }
-        root.addView(TextView(this).apply { text = "TRUE DETECTOR · Beta 25"; textSize = 24f; setTextColor(Color.rgb(22,45,75)) })
+        root.addView(TextView(this).apply { text = "TRUE DETECTOR · Beta 27"; textSize = 24f; setTextColor(Color.rgb(22,45,75)) })
         root.addView(TextView(this).apply { text = "Transcripción local · privada"; textSize = 14f; setTextColor(Color.DKGRAY) })
         label = TextView(this).apply { textSize = 18f; setTextColor(Color.BLACK); setPadding(0,pad,0,pad); setTextIsSelectable(false) }
         root.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = true; addView(label) }, LinearLayout.LayoutParams(-1,0,1f))
@@ -34,11 +34,11 @@ class AudioShareActivity : Activity() {
         label.text = TranscriptionService.state.ifBlank { "Comparte un audio desde WhatsApp." }
         if (savedInstanceState == null) {
             @Suppress("DEPRECATION")
-            val uri = if (intent.action == Intent.ACTION_SEND) intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) else intent.data
-            if (uri != null) {
+            val uri = if (intent.action == Intent.ACTION_SEND) (intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri) else intent.data
+            if (uri?.scheme == "content") {
                 val job = Intent(this, TranscriptionService::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                startForegroundService(job)
-            }
+                try { startForegroundService(job) } catch (_: Exception) { label.text = "No se pudo abrir el audio. Vuelve a compartirlo." }
+            } else if (intent.action == Intent.ACTION_SEND) { label.text = "No se recibió un audio válido." }
         }
     }
     override fun onResume() { super.onResume(); if (::label.isInitialized && TranscriptionService.state.isNotBlank()) label.text = TranscriptionService.state }
