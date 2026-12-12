@@ -18,3 +18,8 @@ Base: Beta 27, commit 6334e31631abb7491d58ce82f5eedaebbc1a2b32. Successful CI ru
 - Busy service shows a toast asking to reshare; no queue implemented.
 - Independent application ID, version, activity label, manifest and CI artifact naming.
 - CI and device regression validation pending. Do not distribute intermediate builds.
+
+## Decoder audit
+- Existing maximum decoded duration: 120 seconds; preserve until memory and duration requirements are validated.
+- Windowed sinc resampling computes trigonometric weights per output sample. Candidate optimization: cache weights by rational resampling phase, preserving cutoff, boundary normalization and clipping. Require numerical equivalence tests before changing production decoder.
+- CI run 48993402470 was in progress at review. Avoid changing production code while establishing this baseline.
