@@ -26,3 +26,6 @@ Base: Beta 27, commit 6334e31631abb7491d58ce82f5eedaebbc1a2b32. Successful CI ru
 
 ## Experimental numerical check
 Python/NumPy host-side experiment, 0.5 seconds of seeded uniform random samples per rate, comparing direct sinc weights with cached rational phase weights. Maximum absolute double-precision difference: 16 kHz 0, 24 kHz 0, 44.1 kHz 8.64e-13, 48 kHz 0. Single-run host timings are not Android benchmarks. Production Kotlin unchanged; still require Kotlin equivalence, real audio and device validation.
+
+## Cached filter implementation validation
+Commit 9358eb9ee1165f5a75dc09e82e00e50d59ca472e implements cached rational phase weights. Host NumPy test: seeded uniform float32 input, 50 ms each at 8, 16, 24, 44.1, 48, 96 and 192 kHz; 800 output samples per rate. Direct and cached formulas had maximum absolute float32 difference 0.0 at all seven rates. This is a formula-level test, not execution of Kotlin or Android. CI run 48993712511 in progress when checked. Device speed and transcription accuracy remain unverified.
