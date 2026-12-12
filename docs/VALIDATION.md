@@ -1,0 +1,14 @@
+# Validation baseline — 2026-12-12
+
+Base: Beta 27, commit 6334e31631abb7491d58ce82f5eedaebbc1a2b32. Successful CI run 48944470106. Compilation is not device validation.
+
+## Findings from source review
+- TranscriptionService uses foreground notification and partial wake lock; no current screen-off failure established.
+- Busy service silently ignores incoming requests; investigate explicit feedback or queue.
+- Recognition timing includes model preparation and initialization; separate import, decode, model preparation, initialization, inference and total.
+- Preserve Whisper Small, language selection and chunking until comparative evidence supports changes.
+
+## Regression gates
+- WhatsApp audio import, gallery image import, long audio, screen-off, scroll, independent package identity.
+- Record existing user-confirmed results before requesting new tests. Do not mark unverified behavior as broken or passing.
+- Keep main unchanged; no release before validation. No paid services.
