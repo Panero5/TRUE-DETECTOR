@@ -29,3 +29,9 @@ Python/NumPy host-side experiment, 0.5 seconds of seeded uniform random samples 
 
 ## Cached filter implementation validation
 Commit 9358eb9ee1165f5a75dc09e82e00e50d59ca472e implements cached rational phase weights. Host NumPy test: seeded uniform float32 input, 50 ms each at 8, 16, 24, 44.1, 48, 96 and 192 kHz; 800 output samples per rate. Direct and cached formulas had maximum absolute float32 difference 0.0 at all seven rates. This is a formula-level test, not execution of Kotlin or Android. CI run 48993712511 in progress when checked. Device speed and transcription accuracy remain unverified.
+
+## Session checkpoint — 2026-12-12
+- Photo preview: release superseded bitmap, commit 04c263986790000604a5a863323698d1af89dc69.
+- CI snapshot: [{"id":48993864476,"status":"in_progress","conclusion":null,"sha":"04c263986790000604a5a863323698d1af89dc69"},{"id":48993712511,"status":"completed","conclusion":"success","sha":"9358eb9ee1165f5a75dc09e82e00e50d59ca472e"},{"id":48993402470,"status":"completed","conclusion":"success","sha":"e84e61b83472576242eca8935c0412e86a4ac785"}]
+- Prior numerical claims are formula-level only; reproducible executable test and actual Android benchmarks remain required. Do not infer screen-off failure from older versions.
+- Next: verify latest CI and artifact identity, add reproducible regression tests, then assess device performance. Preserve Beta 27 and main; no release or paid services.
