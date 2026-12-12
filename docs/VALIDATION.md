@@ -35,3 +35,6 @@ Commit 9358eb9ee1165f5a75dc09e82e00e50d59ca472e implements cached rational phase
 - CI snapshot: [{"id":48993864476,"status":"in_progress","conclusion":null,"sha":"04c263986790000604a5a863323698d1af89dc69"},{"id":48993712511,"status":"completed","conclusion":"success","sha":"9358eb9ee1165f5a75dc09e82e00e50d59ca472e"},{"id":48993402470,"status":"completed","conclusion":"success","sha":"e84e61b83472576242eca8935c0412e86a4ac785"}]
 - Prior numerical claims are formula-level only; reproducible executable test and actual Android benchmarks remain required. Do not infer screen-off failure from older versions.
 - Next: verify latest CI and artifact identity, add reproducible regression tests, then assess device performance. Preserve Beta 27 and main; no release or paid services.
+
+## Beta 28 device screenshot — 2026-12-12
+User screenshot confirms Beta 28 displayed transcription and timings: import 0.118 s, decode 1.464 s, model preparation 2.862 s, model load 4.886 s, recognition and cleanup 77.456 s, total 86.797 s. Recognition/cleanup accounts for 89.2% of total. Audio duration, screen-off status and transcription fidelity not yet confirmed for this test. Prioritize profiling recognition, preserve model quality; do not infer speedup without matched baseline.
