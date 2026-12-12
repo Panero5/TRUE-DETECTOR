@@ -12,3 +12,9 @@ Base: Beta 27, commit 6334e31631abb7491d58ce82f5eedaebbc1a2b32. Successful CI ru
 - WhatsApp audio import, gallery image import, long audio, screen-off, scroll, independent package identity.
 - Record existing user-confirmed results before requesting new tests. Do not mark unverified behavior as broken or passing.
 - Keep main unchanged; no release before validation. No paid services.
+
+## Implemented in Beta 28 (2026-12-12)
+- Stage timing: import, decode, model preparation, recognizer initialization, recognition/cleanup and total. No device measurements yet.
+- Busy service shows a toast asking to reshare; no queue implemented.
+- Independent application ID, version, activity label, manifest and CI artifact naming.
+- CI and device regression validation pending. Do not distribute intermediate builds.
