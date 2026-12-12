@@ -6,7 +6,7 @@ import java.io.File
 // Requires matching Sherpa Android runtime and multilingual ONNX model files.
 // Input: normalized mono PCM; audio container decoding is a separate stage.
 class NativeTranscriber(private val modelDir: File, private val threads: Int) {
-    fun transcribe(samples: FloatArray, sampleRate: Int, language: String): String {
+    fun transcribe(samples: FloatArray, sampleRate: Int, language: String, onModelLoaded: (Long) -> Unit = {}): String {
         require(language in setOf("es", "en", "de", "fr"))
         require(sampleRate == 16000 && samples.isNotEmpty())
         fun path(name: String): String = File(modelDir, name).also {
@@ -27,8 +27,10 @@ class NativeTranscriber(private val modelDir: File, private val threads: Int) {
                 provider = "cpu"
             )
         )
+        val loadStart = android.os.SystemClock.elapsedRealtime()
         val recognizer = OfflineRecognizer(config = config)
         try {
+            onModelLoaded(android.os.SystemClock.elapsedRealtime() - loadStart)
             val parts = mutableListOf<String>()
             var start = 0
             while (start < samples.size) {
