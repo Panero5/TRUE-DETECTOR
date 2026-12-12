@@ -72,6 +72,8 @@ class PhotoShareActivity : Activity() {
                     if (!isDestroyed && token == generation) {
                         preview.setImageBitmap(bitmap)
                         status.text = "Dimensiones: ${width} × ${height} px\nProcesamiento local. Análisis de manipulación aún no disponible."
+                    } else {
+                        bitmap.recycle()
                     }
                 }
             } catch (_: Exception) {
