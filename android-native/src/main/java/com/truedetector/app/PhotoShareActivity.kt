@@ -59,6 +59,12 @@ class PhotoShareActivity : Activity() {
         Thread {
             try {
                 require(uri.scheme == "content")
+                val mime = contentResolver.getType(uri) ?: "Desconocido"
+                val software = try {
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        android.media.ExifInterface(stream).getAttribute(android.media.ExifInterface.TAG_SOFTWARE)
+                    }
+                } catch (_: Exception) { null }
                 var width = 0
                 var height = 0
                 val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
@@ -71,7 +77,7 @@ class PhotoShareActivity : Activity() {
                 runOnUiThread {
                     if (!isDestroyed && token == generation) {
                         preview.setImageBitmap(bitmap)
-                        status.text = "Dimensiones: ${width} × ${height} px\nProcesamiento local. Análisis de manipulación aún no disponible."
+                        status.text = "Dimensiones: ${width} × ${height} px\nFormato declarado: $mime\nSoftware EXIF: ${software?.take(160) ?: "No disponible"}\nAutenticidad: indeterminada. Los metadatos pueden modificarse o eliminarse y no prueban el uso de IA.\nProcesamiento local."
                     } else {
                         bitmap.recycle()
                     }
