@@ -20,7 +20,10 @@ class TranscriptionService : Service() {
     private var busy = false
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (busy) return START_NOT_STICKY
+        if (busy) {
+            android.widget.Toast.makeText(this, "Hay un audio en curso. Vuelve a compartir el nuevo audio cuando termine.", android.widget.Toast.LENGTH_LONG).show()
+            return START_NOT_STICKY
+        }
         val uri = intent?.data ?: run { stopSelf(); return START_NOT_STICKY }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("transcription", "Transcripción local", NotificationManager.IMPORTANCE_LOW))
@@ -67,13 +70,15 @@ class TranscriptionService : Service() {
                     }
                 }
                 val modelPrepared = android.os.SystemClock.elapsedRealtime()
-                val result = NativeTranscriber(modelDir, threads).transcribe(pcm, 16000, language)
+                var loadMs = 0L
+                val result = NativeTranscriber(modelDir, threads).transcribe(pcm, 16000, language) { loadMs = it }
                 val end = android.os.SystemClock.elapsedRealtime()
                 publish((if (result.isBlank()) "No se obtuvo texto." else result) +
                         "\nImportación: " + (imported-totalStart)/1000.0 + " s" +
                         "\nDecodificación: " + (decoded-start)/1000.0 + " s" +
                         "\nPreparación del modelo: " + (modelPrepared-decoded)/1000.0 + " s" +
-                        "\nCarga y reconocimiento: " + (end-modelPrepared)/1000.0 + " s" +
+                        "\nCarga del modelo: " + loadMs/1000.0 + " s" +
+                        "\nReconocimiento y cierre: " + (end-modelPrepared-loadMs)/1000.0 + " s" +
                         "\nTotal: " + (end-totalStart)/1000.0 + " s")
             } catch (e: LinkageError) {
                 publish("Biblioteca nativa no disponible.")
