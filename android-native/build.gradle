@@ -7,11 +7,11 @@ android {
     compileSdk 35
     androidResources { noCompress += ['onnx'] }
     defaultConfig {
-        applicationId 'com.truedetector.app.beta28'
+        applicationId 'com.truedetector.app.alpha20'
         minSdk 29
         targetSdk 35
-        versionCode 28
-        versionName '0.28-beta-independent'
+        versionCode 20
+        versionName '0.20-alpha-independent'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
     }
     sourceSets {
