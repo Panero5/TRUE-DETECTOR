@@ -33,12 +33,12 @@ jobs:
       - name: Compile
         working-directory: android-native
         run: gradle assembleDebug --stacktrace --max-workers=1 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
-      - name: Name Beta 26 APK
+      - name: Name Beta 27 APK
         run: |
           mkdir -p dist
-          cp android-native/build/outputs/apk/debug/*.apk dist/26-TrueDetector-Independent.apk
+          cp android-native/build/outputs/apk/debug/*.apk dist/27-TrueDetector-Independent.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 26-TrueDetector-Independent
-          path: dist/26-TrueDetector-Independent.apk
+          name: 27-TrueDetector-Independent
+          path: dist/27-TrueDetector-Independent.apk
           if-no-files-found: error
