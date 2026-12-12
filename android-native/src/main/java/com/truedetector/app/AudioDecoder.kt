@@ -86,17 +86,30 @@ object AudioDecoder {
             // Windowed sinc resampling with low-pass filtering before downsampling.
             val size = (count.toLong() * 16000 / rate).toInt()
             val cutoff = min(1.0, 16000.0 / rate) * 0.94
+            // Cache weights for exact rational phases; preserve boundary normalization.
+            fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+            val divisor = gcd(rate, 16000)
+            val phases = 16000 / divisor
+            val weights = Array(phases) { phase ->
+                val fraction = phase.toDouble() / phases
+                DoubleArray(33) { k ->
+                    val x = fraction - (k - 16)
+                    if (abs(x) > 16) 0.0 else {
+                        val a = PI*x*cutoff
+                        cutoff * (if(abs(a)<1e-9) 1.0 else sin(a)/a) * (0.5+0.5*cos(PI*x/16))
+                    }
+                }
+            }
             return FloatArray(size) { i ->
-                val t = i.toDouble() * rate / 16000
-                val center = floor(t).toInt()
+                val numerator = i.toLong() * rate
+                val center = (numerator / 16000).toInt()
+                val phase = ((numerator % 16000) / divisor).toInt()
                 var sum = 0.0
                 var weight = 0.0
-                for (j in center-16..center+16) {
+                for (k in 0..32) {
+                    val j = center + k - 16
                     if (j !in 0 until count) continue
-                    val x = t-j
-                    if (abs(x) > 16) continue
-                    val a = PI*x*cutoff
-                    val w = cutoff * (if(abs(a)<1e-9) 1.0 else sin(a)/a) * (0.5+0.5*cos(PI*x/16))
+                    val w = weights[phase][k]
                     sum += mono[j]*w
                     weight += w
                 }
