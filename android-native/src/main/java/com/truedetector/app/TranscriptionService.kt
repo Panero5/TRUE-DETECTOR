@@ -28,6 +28,7 @@ class TranscriptionService : Service() {
         busy = true
         publish("Preparando audio localmente...")
         worker.execute {
+            val totalStart = android.os.SystemClock.elapsedRealtime()
             var temporary: File? = null
             val lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TrueDetector:Transcription")
             try {
@@ -47,6 +48,7 @@ class TranscriptionService : Service() {
                         }
                     }
                 } ?: error("No se pudo abrir el audio")
+                val imported = android.os.SystemClock.elapsedRealtime()
                 val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
                 val threads = if (manager.isLowRamDevice) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
                 publish("Decodificando audio...")
@@ -64,11 +66,15 @@ class TranscriptionService : Service() {
                         check(temp.renameTo(destination)) { "No se pudo preparar el modelo" }
                     }
                 }
+                val modelPrepared = android.os.SystemClock.elapsedRealtime()
                 val result = NativeTranscriber(modelDir, threads).transcribe(pcm, 16000, language)
                 val end = android.os.SystemClock.elapsedRealtime()
                 publish((if (result.isBlank()) "No se obtuvo texto." else result) +
-                        "\nPreparación: " + (decoded-start)/1000.0 + " s" +
-                        "\nReconocimiento: " + (end-decoded)/1000.0 + " s")
+                        "\nImportación: " + (imported-totalStart)/1000.0 + " s" +
+                        "\nDecodificación: " + (decoded-start)/1000.0 + " s" +
+                        "\nPreparación del modelo: " + (modelPrepared-decoded)/1000.0 + " s" +
+                        "\nCarga y reconocimiento: " + (end-modelPrepared)/1000.0 + " s" +
+                        "\nTotal: " + (end-totalStart)/1000.0 + " s")
             } catch (e: LinkageError) {
                 publish("Biblioteca nativa no disponible.")
             } catch (e: Exception) {
