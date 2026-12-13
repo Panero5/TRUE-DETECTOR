@@ -95,11 +95,29 @@ class PhotoShareActivity : Activity() {
                     decoder.setTargetSize(maxOf(1, (width * scale).toInt()), maxOf(1, (height * scale).toInt()))
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 }
+                // Descriptive pixel statistics, not a manipulation classifier.
+                val histogram = IntArray(256)
+                val stride = maxOf(1, maxOf(bitmap.width, bitmap.height) / 256)
+                var samples = 0
+                for (y in 0 until bitmap.height step stride) {
+                    for (x in 0 until bitmap.width step stride) {
+                        val p = bitmap.getPixel(x, y)
+                        if (android.graphics.Color.alpha(p) < 255) continue
+                        val luma = (77 * android.graphics.Color.red(p) + 150 * android.graphics.Color.green(p) + 29 * android.graphics.Color.blue(p)) shr 8
+                        histogram[luma]++
+                        samples++
+                    }
+                }
+                val pixelSummary = if (samples == 0) "Sin muestras opacas" else {
+                    val dark = 100.0 * histogram.take(6).sum() / samples
+                    val bright = 100.0 * histogram.takeLast(6).sum() / samples
+                    String.format(java.util.Locale.ROOT, "Sombras extremas: %.1f%% · Luces extremas: %.1f%%", dark, bright)
+                }
                 runOnUiThread {
                     if (!isDestroyed && token == generation) {
                         displayedBitmap = bitmap
                         preview.setImageBitmap(bitmap)
-                        status.text = "Dimensiones: ${width} × ${height} px\nFormato declarado: $mime\nSoftware EXIF: ${software?.take(160) ?: "No disponible"}\nIndicio: $signal\nAutenticidad: indeterminada. Los metadatos pueden modificarse o eliminarse y no prueban el uso de IA.\nProcesamiento local."
+                        status.text = "Dimensiones: ${width} × ${height} px\nFormato declarado: $mime\nSoftware EXIF: ${software?.take(160) ?: "No disponible"}\nIndicio: $signal\nAnálisis de luminosidad (vista reducida): $pixelSummary\nAutenticidad: indeterminada. Los metadatos pueden modificarse o eliminarse y no prueban el uso de IA.\nProcesamiento local."
                     } else {
                         bitmap.recycle()
                     }
