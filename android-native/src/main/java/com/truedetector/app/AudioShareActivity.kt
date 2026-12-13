@@ -41,6 +41,6 @@ class AudioShareActivity : Activity() {
             } else if (intent.action == Intent.ACTION_SEND) { label.text = "No se recibió un audio válido." }
         }
     }
-    override fun onResume() { super.onResume(); if (::label.isInitialized && TranscriptionService.state.isNotBlank()) label.text = TranscriptionService.state }
+    override fun onResume() { super.onResume() }
     override fun onDestroy() { unregisterReceiver(receiver); super.onDestroy() }
 }
