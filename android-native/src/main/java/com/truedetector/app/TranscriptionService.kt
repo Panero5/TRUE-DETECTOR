@@ -51,6 +51,7 @@ class TranscriptionService : Service() {
                         }
                     }
                 } ?: error("No se pudo abrir el audio")
+                require(file.length() > 0L) { "El audio recibido está vacío" }
                 val imported = android.os.SystemClock.elapsedRealtime()
                 val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
                 val threads = if (manager.isLowRamDevice) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
