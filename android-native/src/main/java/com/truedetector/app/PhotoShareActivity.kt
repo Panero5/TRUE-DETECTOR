@@ -13,6 +13,7 @@ class PhotoShareActivity : Activity() {
     private lateinit var preview: ImageView
     private lateinit var status: TextView
     private var generation = 0
+    private var displayedBitmap: android.graphics.Bitmap? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,9 +53,20 @@ class PhotoShareActivity : Activity() {
         if (requestCode == 26 && resultCode == RESULT_OK) data?.data?.let { load(it) }
     }
 
+    private fun clearPreview() {
+        preview.setImageDrawable(null)
+        displayedBitmap = null
+    }
+
+    override fun onDestroy() {
+        generation++
+        clearPreview()
+        super.onDestroy()
+    }
+
     private fun load(uri: Uri) {
         val token = ++generation
-        preview.setImageDrawable(null)
+        clearPreview()
         status.text = "Abriendo fotografía…"
         Thread {
             try {
@@ -76,6 +88,7 @@ class PhotoShareActivity : Activity() {
                 }
                 runOnUiThread {
                     if (!isDestroyed && token == generation) {
+                        displayedBitmap = bitmap
                         preview.setImageBitmap(bitmap)
                         status.text = "Dimensiones: ${width} × ${height} px\nFormato declarado: $mime\nSoftware EXIF: ${software?.take(160) ?: "No disponible"}\nAutenticidad: indeterminada. Los metadatos pueden modificarse o eliminarse y no prueban el uso de IA.\nProcesamiento local."
                     } else {
