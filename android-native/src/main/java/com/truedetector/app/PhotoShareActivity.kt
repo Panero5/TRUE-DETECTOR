@@ -77,6 +77,15 @@ class PhotoShareActivity : Activity() {
                         android.media.ExifInterface(stream).getAttribute(android.media.ExifInterface.TAG_SOFTWARE)
                     }
                 } catch (_: Exception) { null }
+                val declaredTool = software.orEmpty().lowercase(java.util.Locale.ROOT)
+                val aiTools = listOf("stable diffusion", "midjourney", "dall-e", "comfyui")
+                val editors = listOf("photoshop", "lightroom", "gimp", "snapseed")
+                val signal = when {
+                    aiTools.any { declaredTool.contains(it) } -> "El campo Software menciona una herramienta de IA; no demuestra generación artificial."
+                    editors.any { declaredTool.contains(it) } -> "El campo Software menciona un editor; no demuestra retoque ni uso de IA."
+                    software.isNullOrBlank() -> "Sin información de software; no permite determinar procedencia."
+                    else -> "Software sin clasificar; procedencia indeterminada."
+                }
                 var width = 0
                 var height = 0
                 val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
@@ -90,7 +99,7 @@ class PhotoShareActivity : Activity() {
                     if (!isDestroyed && token == generation) {
                         displayedBitmap = bitmap
                         preview.setImageBitmap(bitmap)
-                        status.text = "Dimensiones: ${width} × ${height} px\nFormato declarado: $mime\nSoftware EXIF: ${software?.take(160) ?: "No disponible"}\nAutenticidad: indeterminada. Los metadatos pueden modificarse o eliminarse y no prueban el uso de IA.\nProcesamiento local."
+                        status.text = "Dimensiones: ${width} × ${height} px\nFormato declarado: $mime\nSoftware EXIF: ${software?.take(160) ?: "No disponible"}\nIndicio: $signal\nAutenticidad: indeterminada. Los metadatos pueden modificarse o eliminarse y no prueban el uso de IA.\nProcesamiento local."
                     } else {
                         bitmap.recycle()
                     }
