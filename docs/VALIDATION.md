@@ -40,3 +40,8 @@ Commit 9358eb9ee1165f5a75dc09e82e00e50d59ca472e implements cached rational phase
 User screenshot confirms Beta 28 displayed transcription and timings: import 0.118 s, decode 1.464 s, model preparation 2.862 s, model load 4.886 s, recognition and cleanup 77.456 s, total 86.797 s. Recognition/cleanup accounts for 89.2% of total. Audio duration, screen-off status and transcription fidelity not yet confirmed for this test. Prioritize profiling recognition, preserve model quality; do not infer speedup without matched baseline.
 
 User confirmed both conditions: 65-second WhatsApp audio and screen off. Beta 28 completed in 86.797 s (1.335x audio duration). Transcription fidelity not yet confirmed. Preserve screen-off behavior and prioritize recognition performance.
+
+## Alfa 20 — 2026-12-13
+- 6196f7d: reject empty audio before decoding.
+- 0f785f1: clear photo preview and invalidate pending results on activity destruction.
+- Both changes committed; compilation and device tests for these commits not yet verified. No release. Photo metadata is not proof of AI generation.
