@@ -45,3 +45,32 @@ User confirmed both conditions: 65-second WhatsApp audio and screen off. Beta 28
 - 6196f7d: reject empty audio before decoding.
 - 0f785f1: clear photo preview and invalidate pending results on activity destruction.
 - Both changes committed; compilation and device tests for these commits not yet verified. No release. Photo metadata is not proof of AI generation.
+
+
+## Alfa 20 video validation — 2026-12-15
+- Reviewed branch head 025686c8ed8b46f74136380d81c3d7eebf940ecf. CI run [49645518493](https://github.com/Panero5/TRUE-DETECTOR/actions/runs/49645518493): build job completed successfully, including Compile and upload-artifact. No runtime test step listed. APK not approved for distribution.
+- Source review: video SEND filter and document picker feed the local metadata analyzer; up to eight scaled keyframe requests on API 27+, with bitmap recycling in finally. Requests may return duplicate keyframes; count is successful samples, not distinct frames. Luminance differences are descriptive, not AI detection.
+- Device test matrix below is pending; use Android 15, record APK commit, device, elapsed time and observed results. Use non-sensitive synthetic fixtures.
+
+### Reproducible fixtures (FFmpeg, host)
+```sh
+ffmpeg -y -f lavfi -i color=c=black:s=320x240:r=25:d=4 -c:v libx264 -pix_fmt yuv420p -g 25 black.mp4
+ffmpeg -y -f lavfi -i color=c=white:s=320x240:r=25:d=4 -f lavfi -i sine=frequency=440:duration=4 -c:v libx264 -pix_fmt yuv420p -g 25 -c:a aac -shortest white-audio.mp4
+ffmpeg -y -f lavfi -i testsrc2=s=1920x1080:r=25:d=60 -c:v libx264 -pix_fmt yuv420p -g 25 long.mp4
+printf 'not a video' > damaged.mp4
+ffmpeg -y -f lavfi -i sine=frequency=440:duration=65 audio.wav
+ffmpeg -y -f lavfi -i color=c=red:s=320x240 -frames:v 1 -threads 1 photo.png
+```
+
+| Case | Procedure | Expected / gate |
+|---|---|---|
+| V1 | Share black.mp4 from gallery and WhatsApp; repeat using picker | Report opens, duration about 4 s, 320x240, no audio if metadata available |
+| V2 | Open white-audio.mp4 | Audio yes, duration about 4 s; successful sample count 0–8, constant luminance change near zero when at least two samples succeed |
+| V3 | Open long.mp4 repeatedly, switch files before report completes, rotate/exit | Latest request only, no crash; measure elapsed time and memory, note that stale worker is not cancelled |
+| V4 | Open damaged.mp4 and zero-byte .mp4 via picker | Error message, no crash; subsequent valid file works |
+| V5 | Open a variable-light video and record count and change | Finite change 0–255 when available; no AI verdict |
+| A1 | Share known 65-second spoken WhatsApp audio, screen off | Completes with readable transcript; compare timing and fidelity against prior device baseline; sine fixture is only import smoke test |
+| I1 | Share photo.png and a normal camera photo | Preview and descriptive report; no unsupported authenticity verdict |
+| M1 | Record adb shell dumpsys meminfo for actual installed package before and after 10 sequential video analyses and after idle | Record PSS, Java/native heap, crashes and trend; no claimed memory pass without measurement |
+
+No device/emulator execution or fixture generation verified in this session. CI success is the only executed validation evidence retrieved. Preserve main and existing releases. No paid services. Next: run device matrix and address cancellation/concurrency and localization before release.
