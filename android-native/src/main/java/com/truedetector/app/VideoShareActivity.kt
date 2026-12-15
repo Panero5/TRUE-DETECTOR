@@ -50,7 +50,8 @@ class VideoShareActivity : Activity() {
                 val r = VideoMetadataAnalyzer.inspect(applicationContext, uri)
                 val duration = r.durationMs?.let { "${it / 1000.0} s" } ?: "Desconocida"
                 val audio = when (r.hasAudio) { true -> "Sí"; false -> "No"; null -> "Desconocido" }
-                "Duración: $duration\nDimensiones: ${r.width ?: "?"} × ${r.height ?: "?"}\nFormato: ${r.mimeType ?: "Desconocido"}\nRotación: ${r.rotation ?: "?"}\nAudio: $audio\n\nAutenticidad: indeterminada. Los metadatos no prueban generación con IA.\nProcesamiento local."
+                val change = r.meanFrameLumaChange?.let { String.format(java.util.Locale.ROOT, "%.2f / 255", it) } ?: "No disponible"
+                "Duración: $duration\nDimensiones: ${r.width ?: "?"} × ${r.height ?: "?"}\nFormato: ${r.mimeType ?: "Desconocido"}\nRotación: ${r.rotation ?: "?"}\nAudio: $audio\nMuestras de fotogramas clave: ${r.sampledFrames}\nVariación media de luminosidad: $change\nLa variación visual no demuestra manipulación.\n\nAutenticidad: indeterminada. Los metadatos no prueban generación con IA.\nProcesamiento local."
             } catch (_: Exception) {
                 "No se pudo analizar el vídeo."
             }
