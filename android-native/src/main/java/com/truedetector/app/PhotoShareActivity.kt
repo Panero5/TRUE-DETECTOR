@@ -96,18 +96,15 @@ class PhotoShareActivity : Activity() {
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 }
                 // Descriptive pixel statistics, not a manipulation classifier.
-                val histogram = IntArray(256)
+                val accumulator = PixelHistogram()
                 val stride = maxOf(1, maxOf(bitmap.width, bitmap.height) / 256)
-                var samples = 0
+                val row = IntArray(bitmap.width)
                 for (y in 0 until bitmap.height step stride) {
-                    for (x in 0 until bitmap.width step stride) {
-                        val p = bitmap.getPixel(x, y)
-                        if (android.graphics.Color.alpha(p) < 255) continue
-                        val luma = (77 * android.graphics.Color.red(p) + 150 * android.graphics.Color.green(p) + 29 * android.graphics.Color.blue(p)) shr 8
-                        histogram[luma]++
-                        samples++
-                    }
+                    bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+                    accumulator.addRow(row, stride)
                 }
+                val histogram = accumulator.bins
+                val samples = accumulator.samples
                 val pixelSummary = if (samples == 0) "Sin muestras opacas" else {
                     val dark = 100.0 * histogram.take(6).sum() / samples
                     val bright = 100.0 * histogram.takeLast(6).sum() / samples

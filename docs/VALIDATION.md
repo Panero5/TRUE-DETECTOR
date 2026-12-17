@@ -74,3 +74,9 @@ ffmpeg -y -f lavfi -i color=c=red:s=320x240 -frames:v 1 -threads 1 photo.png
 | M1 | Record adb shell dumpsys meminfo for actual installed package before and after 10 sequential video analyses and after idle | Record PSS, Java/native heap, crashes and trend; no claimed memory pass without measurement |
 
 No device/emulator execution or fixture generation verified in this session. CI success is the only executed validation evidence retrieved. Preserve main and existing releases. No paid services. Next: run device matrix and address cancellation/concurrency and localization before release.
+
+## Alfa 20 media performance — 2026-12-17
+- Photo analysis reads sampled rows in bulk and keeps the original sampling stride and treatment of transparency. It does not infer that a photo was retouched.
+- Video analysis runs at most one decoder at a time and keeps only the newest queued request. It checks interruption between native decoding calls; a native call already running may finish before the newest request starts. Outdated results are not displayed.
+- Host regression check: 400 histogram fixtures match the previous sampling, 100 queued video replacements discard the stale request, and the worker stops accepting work on close. All Kotlin app sources compiled against Android API 35 and the pinned Sherpa Android library on the host. This is not a device performance result.
+- Remaining gate: run V1–V5, I1 and M1 on Android; do not treat successful compilation as Android runtime validation or report a speedup without measurements.
