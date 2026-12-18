@@ -3,12 +3,18 @@ set -euo pipefail
 
 image='system-images;android-35;google_apis;x86_64'
 test -r /dev/kvm && test -w /dev/kvm
-echo no | avdmanager create avd --force --name tdshareci --package "$image"
+export ANDROID_USER_HOME="${RUNNER_TEMP:-/tmp}/td-android-user"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+unset ANDROID_SDK_HOME
+mkdir -p "$ANDROID_AVD_HOME"
+printf 'no\n' | avdmanager create avd --force --name tdshareci --package "$image" --path "$ANDROID_AVD_HOME/tdshareci.avd"
+test -s "$ANDROID_AVD_HOME/tdshareci.ini"
+emulator -list-avds | grep -Fx tdshareci
 emulator -avd tdshareci -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 -accel on > emulator.log 2>&1 &
 emu=$!
 cleanup(){ adb emu kill >/dev/null 2>&1 || true; kill "$emu" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-if ! timeout 180 adb wait-for-device; then tail -30 emulator.log; exit 1; fi
+adb start-server
 for j in $(seq 1 90); do
   if test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1; then break; fi
   if ! kill -0 "$emu"; then tail -30 emulator.log; exit 1; fi
