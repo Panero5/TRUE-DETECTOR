@@ -20,4 +20,5 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
   sudo apt-get install -y -qq --no-install-recommends ffmpeg
 fi
 ffmpeg -v error -y -i tmp/synthetic.wav -ac 1 -c:a libopus -b:a 24k fixture/assets/sample.opus
+python3 fixture_without_eos.py fixture/assets/sample.opus
 python3 prepare_html.py
