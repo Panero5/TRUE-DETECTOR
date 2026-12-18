@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 sdk="${ANDROID_HOME:?SDK path required}"
+JAVAC="$(command -v javac)"
+"$JAVAC" -version
 bt="$sdk/build-tools/35.0.0"
 android="$sdk/platforms/android-35/android.jar"
 mkdir -p out
@@ -11,7 +13,7 @@ build_apk() {
  local name="$1" out="out/$1"
  mkdir -p "$out/classes" "$out/dex"
  mapfile -t sources < <(find "$name/src" -name '*.java' -type f | sort)
- java -jar tmp/ecj.jar -nowarn -1.8 -proc:none -bootclasspath "$android" -d "$out/classes" "${sources[@]}"
+ "$JAVAC" -Xlint:-options -source 8 -target 8 -proc:none -bootclasspath "$android" -d "$out/classes" "${sources[@]}"
  mapfile -t classes < <(find "$out/classes" -name '*.class' -type f | sort)
  "$bt/d8" --min-api 29 --lib "$android" --output "$out/dex" "${classes[@]}"
  "$bt/aapt2" link -I "$android" --manifest "$name/AndroidManifest.xml" -A "$name/assets" -0 onnx -0 opus -o "$out/raw.apk"
