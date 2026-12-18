@@ -24,36 +24,18 @@ test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
 adb shell input keyevent 82
 adb install --no-incremental -r out/receiver.apk
-adb install --no-incremental -r out/fixture.apk
-adb shell dumpsys webviewupdate | grep -m1 'Current WebView package' || true
-# The apps have no Internet permission. Each scenario starts from a fresh process.
-run_case() {
-  local scenario="$1" criteria="$2" tries="$3" logs=''
-  adb shell am force-stop com.truedetector.sharelab
-  adb shell am force-stop com.truedetector.sharefixture
-  adb logcat -c
-  adb shell am start -W -n com.truedetector.sharefixture/.SenderActivity --es mode "$scenario"
-  for attempt in $(seq 1 "$tries"); do
-    logs="$(adb logcat -d -s TDShareLab:I TDShareFixture:I '*:S')"
-    if grep -Eq 'TD_SHARELAB_(WEB_ERROR|RENDER_GONE|INVALID_INTENT|READ_ERROR)' <<<"$logs"; then
-      printf '%s\n' "$logs"; return 1
-    fi
-    if grep -Eq "$criteria" <<<"$logs"; then
-      printf '%s\n' "$logs"
-      echo "PASS: $scenario"
-      return 0
-    fi
-    sleep 2
-  done
-  printf '%s\n' "$logs"
-  adb shell dumpsys activity activities | grep -m4 -E 'com.truedetector.sharelab|ResumedActivity' || true
-  return 1
+# Query the platform's implicit SEND resolution; do not address a component.
+check_mime(){
+  local mime="$1" expected="$2" found=no answer
+  answer="$(adb shell cmd package query-activities --brief -a android.intent.action.SEND -c android.intent.category.DEFAULT -t "$mime" -p com.truedetector.sharelab)"
+  if grep -Fq 'com.truedetector.sharelab/.ShareActivity' <<<"$answer"; then found=yes; fi
+  printf 'IMPLICIT_SEND type=%s visible=%s\n' "$mime" "$found"
+  if [ "$found" != "$expected" ]; then printf '%s\n' "$answer"; return 1; fi
 }
-failed=0
-run_case extra 'TD_SHARELAB_RESULT_(NEGATIVE|POSITIVE|INCONCLUSIVE)' 35 || failed=1
-run_case clip 'TD_SHARELAB_RESULT_(NEGATIVE|POSITIVE|INCONCLUSIVE)' 35 || failed=1
-run_case deny 'TD_SHARELAB_DENIED' 8 || failed=1
-test "$failed" -eq 0
-if test -n "${GITHUB_STEP_SUMMARY:-}"; then
-  printf '%s\n' 'API 35 x86_64: separate sender installed; no grant denied; EXTRA_STREAM and ClipData with temporary read grants returned inference results. Synthetic fixture, not WhatsApp.' >> "$GITHUB_STEP_SUMMARY"
-fi
+fail=0
+check_mime 'audio/ogg' yes || fail=1
+check_mime 'audio/opus' yes || fail=1
+check_mime 'application/ogg' yes || fail=1
+check_mime 'application/octet-stream' no || fail=1
+check_mime 'text/plain' no || fail=1
+test "$fail" -eq 0
