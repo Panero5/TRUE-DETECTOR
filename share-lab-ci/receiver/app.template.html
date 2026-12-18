@@ -1,0 +1,136 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; connect-src blob: 'self'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<title>True Detector · Recepción interna</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11151b;color:#f1f5f9;font-family:system-ui,sans-serif;line-height:1.55}main{max-width:38rem;margin:auto;padding:2rem 1rem}header{font-weight:750;color:#a6e3d3;letter-spacing:.08em;font-size:.81rem}h1{font-size:clamp(2rem,7vw,2.8rem);line-height:1.12;margin:1rem 0}article{background:#1b222a;border:1px solid #354450;border-radius:16px;padding:1.25rem}label{font-weight:700;display:block;margin-bottom:.6rem}input,button{display:block;width:100%;margin-bottom:1rem;font:inherit}input{padding:.75rem;border-radius:8px;background:#303e4b;color:white}button{padding:.75rem;background:#a6e3d3;color:#123629;font-weight:750;border:0;border-radius:9px;min-height:48px}button:disabled{opacity:.55}button[hidden]{display:none}pre{max-height:12rem;overflow:auto;white-space:pre-wrap}#result{white-space:pre-wrap;border-top:1px solid #354450;padding-top:1rem}small,details{color:#bdc8d1}details{margin-top:1.5rem}
+</style>
+<main><header>TRUE DETECTOR · LABORATORIO ANDROID</header><h1>Nota compartida</h1>
+<p>Se analizan hasta los primeros cuatro segundos en este dispositivo.</p>
+<article><div hidden style="display:none"><button id="go">Inicio</button><input id="audio" type="file"><button id="analyze">Analizar</button><button id="release">Liberar</button></div>
+<p id="result" aria-live="polite">Abriendo la nota compartida…</p></article>
+<p>«Sin indicios» no demuestra autenticidad. Esta es una prueba interna.</p>
+</main>
+<script type="application/x-javascript-source" id="ort-bundle">@@ORT@@</script>
+<script>@@PREPARE@@</script>
+<script>
+"use strict";
+const bundles = {"decoder":"@@OPUS@@"};
+const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+let modulePromise;
+function loadDecoder(){
+  if(!modulePromise)modulePromise=new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(new Blob([bytes(bundles.decoder)],{type:"text/javascript"}));
+    const s=document.createElement("script");s.src=url;
+    s.onload=()=>{URL.revokeObjectURL(url);const m=globalThis["ogg-opus-decoder"];if(m?.OggOpusDecoder)resolve(m.OggOpusDecoder);else reject(Error("No se pudo iniciar el decodificador."));};
+    s.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Este visor no permite iniciar el decodificador. Abre el archivo con Chrome."));};
+    document.head.append(s);
+  }).catch(e=>{modulePromise=null;throw e;});
+  return modulePromise;
+}
+</script>
+<script type="module">
+const ortCode=document.getElementById('ort-bundle').textContent;
+const btn=document.getElementById('go'), status=document.getElementById('result');
+const encode='@@WASM_GZIP@@', glue='@@GLUE@@', fixtures=[];
+const digest='3fbd370c4087895574ea9c8b4f8651b6888a117fe044cbda88825766fe7baefe';
+const say=(t)=>{status.textContent=t;};
+const inflate=async(t)=>new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(t),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+const verdict=(p)=>p>=.9614021873019508?'Indicios de IA':p<=.2?'Sin indicios':'No concluyente';
+const tick=()=>new Promise(r=>setTimeout(r,40));
+const sharedKey=new URL(location.href).searchParams.get('note');
+const modelUrl='/model.onnx?note='+encodeURIComponent(sharedKey);
+const size=356501013;
+const audio=document.getElementById('audio'), analyze=document.getElementById('analyze');
+const release=document.getElementById('release');
+let cachedSession=null,cachedOrt=null;
+const maxBytes=12*1024*1024;
+async function releaseModel(){
+ const old=cachedSession;
+ cachedSession=cachedOrt=null;
+ if(old)await old.release();
+}
+release.addEventListener('click',async()=>{
+ btn.disabled=analyze.disabled=audio.disabled=release.disabled=true;
+ try{await releaseModel();say('Modelo liberado. Puedes cerrar la página o volver a cargarlo cuando lo necesites.');}
+ catch(e){say('No se pudo liberar el modelo por completo. Cierra la página para liberar la memoria.');}
+ finally{release.hidden=true;btn.disabled=analyze.disabled=audio.disabled=release.disabled=false;}
+});
+const asBytes=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer;
+async function decode(raw){
+ return globalThis.tdPrepareOpus(raw,await loadDecoder());
+}
+async function pcmDigest(samples){
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',samples.buffer)),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function run(files){
+ if(files&&(!files.length||files.length>2)){say('Elige uno o dos audios.');return;}
+ if(files?.some(f=>f.size>maxBytes)){say('Elige audios de menos de 12 MB.');return;}
+ btn.disabled=analyze.disabled=audio.disabled=release.disabled=true;
+ let phase='leer los audios',m,lines;
+ try{
+  if(!globalThis.crypto?.subtle||!globalThis.DecompressionStream)throw Error('Abre este archivo con Chrome, no con el visor de documentos.');
+  say('Abriendo los audios en este dispositivo…');await tick();
+  const inputs=[];
+  if(files){for(const [i,f] of files.entries())inputs.push({label:'Audio '+(i+1),samples:await decode(await f.arrayBuffer())});}
+  else {for(const f of fixtures){const samples=await decode(asBytes(f.data)); if(samples.length!==64000||await pcmDigest(samples)!==f.digest)throw Error('La preparación no coincide con la referencia.');inputs.push({...f,samples});}}
+  if(cachedSession){
+   lines=['Modelo verificado reutilizado. Sin descarga.'];
+  }else{
+   phase='leer el modelo local';
+   say('Leyendo el modelo local…');await tick();
+  const response=await fetch(modelUrl,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(720000)});
+  if(!response.ok||!response.body)throw Error('No se pudo abrir la copia local del modelo.');
+  const reader=response.body.getReader(), data=new Uint8Array(size);
+  let got=0,last=0;
+  try{
+   for(;;){
+    const {value,done}=await reader.read();
+    if(done)break;
+    if(got+value.length>size)throw Error('La descarga no tiene el tamaño esperado.');
+    data.set(value,got);got+=value.length;
+    if(got-last>2e6){last=got;say('Leyendo el modelo: '+Math.round(got/1e6)+' de 357 MB…');}
+   }
+   if(got!==size)throw Error('El modelo local está incompleto.');
+  }finally{reader.releaseLock();}
+  m=data.buffer;
+  phase='comprobar el modelo';say('Verificando el modelo local…');await tick();
+  const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',m)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(actual!==digest)throw Error('La huella del archivo no coincide.');
+  phase='cargar el modelo';say('Cargando Tropa. No cierres esta página…');await tick();
+  const url=URL.createObjectURL(new Blob([ortCode],{type:'text/javascript'}));
+  const {default:ort}=await import(url);
+  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths={mjs:URL.createObjectURL(new Blob([atob(glue)],{type:'text/javascript'})),wasm:URL.createObjectURL(new Blob([await inflate(encode)],{type:'application/wasm'}))};
+  const started=performance.now();
+  cachedSession=await ort.InferenceSession.create(m,{executionProviders:['wasm'],graphOptimizationLevel:'basic'});
+  cachedOrt=ort;
+  const load=Math.round(performance.now()-started);m=null;
+  lines=['Modelo verificado. Carga: '+load+' ms.'];
+  }
+  const session=cachedSession,ort=cachedOrt;
+  phase='analizar los audios';let passed=true;
+  for(const f of inputs){
+   say('Analizando: '+f.label+'…');await tick();
+   const samples=f.samples;
+   const input=new ort.Tensor('float32',samples,[1,samples.length]);let timer=performance.now(),o;
+   try{o=await session.run({wav:input});const z=o.logit.data[0];const p=1/(1+Math.exp(-(1.4467909565475723*z+1.3162840910986644)));const v=verdict(p);if(!Number.isFinite(p))throw Error('Puntuación inválida.');console.info('TD_SHARELAB_RESULT_'+(v==='Sin indicios'?'NEGATIVE':v==='Indicios de IA'?'POSITIVE':'INCONCLUSIVE'));lines.push(f.label+': '+v+' ('+Math.round(performance.now()-timer)+' ms).');if(!Number.isFinite(p))throw Error('El modelo devolvió un resultado inválido.');if(f.expected)passed=passed&&v===f.expected;}
+   finally{input.dispose();if(o)Object.values(o).forEach(t=>t.dispose());}
+  }
+  say((files?'Análisis local terminado':passed?'Prueba completa superada':'Resultado distinto del esperado')+'\n'+lines.join('\n')+'\n“Sin indicios” no garantiza que el audio sea auténtico.');
+ }catch(e){
+  if(phase==='analizar los audios')try{await releaseModel();}catch{}
+  console.info('TD_SHARELAB_WEB_ERROR');say('No se pudo '+phase+'. '+String(e?.message||e));
+ }
+ finally{release.hidden=!cachedSession;btn.disabled=analyze.disabled=audio.disabled=release.disabled=false;}
+}
+(async()=>{
+ try {
+   if(!/^[a-f0-9-]{36}$/.test(sharedKey||''))throw Error('No se recibió una nota compartida.');
+   const r=await fetch('/note.opus?note='+encodeURIComponent(sharedKey),{cache:'no-store',credentials:'omit'});
+   if(!r.ok)throw Error('No se pudo abrir la nota compartida.');
+   const file=await r.blob();if(!file.size||file.size>2*1024*1024)throw Error('La nota supera el límite de esta prueba.');
+   await run([file]);
+ }catch(e){say('No se pudo analizar la nota. '+(e.message||''));}
+})();
+
+</script></html>
