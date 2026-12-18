@@ -16,5 +16,9 @@ get "$base/es_ES-carlfm-x_low.onnx.json" tmp/carlfm.onnx.json d9bdfa9ff01eb2bc9e
 python3 -m venv tmp/venv
 tmp/venv/bin/pip -q install --disable-pip-version-check piper-tts==1.9.2
 printf '%s\n' 'Si te apetece salir a dar una vuelta mañana, podemos quedar a las cinco cerca de la estación y tomar algo allí.' | tmp/venv/bin/python -m piper -m tmp/carlfm.onnx -f tmp/synthetic.wav
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq --no-install-recommends ffmpeg
+fi
 ffmpeg -v error -y -i tmp/synthetic.wav -ac 1 -c:a libopus -b:a 24k fixture/assets/sample.opus
 python3 prepare_html.py
