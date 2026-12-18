@@ -23,19 +23,19 @@ done
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
 adb shell input keyevent 82
-adb install -r out/receiver.apk
-adb install -r out/fixture.apk
+adb install --no-incremental -r out/receiver.apk
+adb install --no-incremental -r out/fixture.apk
 adb shell dumpsys webviewupdate | grep -m1 'Current WebView package' || true
 # The apps have no Internet permission. Each scenario starts from a fresh process.
 run_case() {
-  local scenario="$1" criteria="$2" logs=''
+  local scenario="$1" criteria="$2" tries="$3" logs=''
   adb shell am force-stop com.truedetector.sharelab
   adb shell am force-stop com.truedetector.sharefixture
   adb logcat -c
   adb shell am start -W -n com.truedetector.sharefixture/.SenderActivity --es mode "$scenario"
-  for attempt in $(seq 1 65); do
+  for attempt in $(seq 1 "$tries"); do
     logs="$(adb logcat -d -s TDShareLab:I TDShareFixture:I '*:S')"
-    if grep -Eq 'TD_SHARELAB_(WEB_ERROR|RENDER_GONE)' <<<"$logs"; then
+    if grep -Eq 'TD_SHARELAB_(WEB_ERROR|RENDER_GONE|INVALID_INTENT|READ_ERROR)' <<<"$logs"; then
       printf '%s\n' "$logs"; return 1
     fi
     if grep -Eq "$criteria" <<<"$logs"; then
@@ -43,15 +43,17 @@ run_case() {
       echo "PASS: $scenario"
       return 0
     fi
-    sleep 3
+    sleep 2
   done
   printf '%s\n' "$logs"
   adb shell dumpsys activity activities | grep -m4 -E 'com.truedetector.sharelab|ResumedActivity' || true
   return 1
 }
-run_case deny 'TD_SHARELAB_DENIED'
-run_case extra 'TD_SHARELAB_RESULT_(NEGATIVE|POSITIVE|INCONCLUSIVE)'
-run_case clip 'TD_SHARELAB_RESULT_(NEGATIVE|POSITIVE|INCONCLUSIVE)'
+failed=0
+run_case extra 'TD_SHARELAB_RESULT_(NEGATIVE|POSITIVE|INCONCLUSIVE)' 35 || failed=1
+run_case clip 'TD_SHARELAB_RESULT_(NEGATIVE|POSITIVE|INCONCLUSIVE)' 35 || failed=1
+run_case deny 'TD_SHARELAB_DENIED' 8 || failed=1
+test "$failed" -eq 0
 if test -n "${GITHUB_STEP_SUMMARY:-}"; then
   printf '%s\n' 'API 35 x86_64: separate sender installed; no grant denied; EXTRA_STREAM and ClipData with temporary read grants returned inference results. Synthetic fixture, not WhatsApp.' >> "$GITHUB_STEP_SUMMARY"
 fi

@@ -64,16 +64,27 @@ public final class ShareActivity extends Activity {
     }
 
     private void receive(Intent i){
+        Log.i("TDShareLab","TD_SHARELAB_RECEIVED");
         int job=++generation;
         ticket=null;
         Uri uri;
         try{uri=sharedUri(i);}catch(RuntimeException malformed){uri=null;}
-        if(uri==null){message("Comparte una sola nota Opus con el laboratorio.");return;}
+        if(uri==null){
+            Log.i("TDShareLab","TD_SHARELAB_INVALID_INTENT");
+            message("Comparte una sola nota Opus con el laboratorio.");return;
+        }
+        if(checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                !=android.content.pm.PackageManager.PERMISSION_GRANTED){
+            Log.i("TDShareLab","TD_SHARELAB_DENIED");
+            message("Android no concedió acceso a esa nota.");return;
+        }
+        Log.i("TDShareLab","TD_SHARELAB_GRANT");
         final Uri selected=uri;
         message("Leyendo la nota en este dispositivo…");
         reads.execute(new Runnable(){@Override public void run(){
             try{
                 final byte[] bytes=NoteInput.read(getContentResolver().openInputStream(selected));
+                Log.i("TDShareLab","TD_SHARELAB_READ_OK");
                 runOnUiThread(new Runnable(){@Override public void run(){
                     if(job==generation&&!isFinishing()&&!isDestroyed()) showPrepared(bytes);
                 }});
@@ -83,6 +94,7 @@ public final class ShareActivity extends Activity {
                     if(job==generation&&!isDestroyed())message("Android no concedió acceso a esa nota.");
                 }});
             }catch(IOException|RuntimeException e){
+                Log.i("TDShareLab","TD_SHARELAB_READ_ERROR");
                 runOnUiThread(new Runnable(){@Override public void run(){
                     if(job==generation&&!isDestroyed())message("No se pudo leer la nota. Comprueba que sea un Opus de hasta 2 MB.");
                 }});
